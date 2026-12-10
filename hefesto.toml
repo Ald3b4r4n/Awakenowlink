@@ -1,0 +1,6 @@
+[testes]
+comando = ["pwsh", "-NoProfile", "-File", "android/verify-apk.ps1"]
+
+[telas]
+comando = ["pwsh", "-NoProfile", "-File", "tools/preview-android-launcher.ps1", "-Scenario", "{cenario}"]
+pasta = "dist"

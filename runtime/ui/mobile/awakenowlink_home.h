@@ -1,0 +1,96 @@
+#pragma once
+
+#include "imgui.h"
+
+namespace awakenowlink {
+
+inline constexpr ImU32 ink = IM_COL32(235, 248, 242, 255);
+inline constexpr ImU32 muted = IM_COL32(155, 187, 176, 255);
+inline constexpr ImU32 mint = IM_COL32(123, 239, 185, 255);
+inline constexpr ImU32 edge = IM_COL32(49, 86, 74, 255);
+
+inline void text(ImDrawList *dl, ImFont *font, float size, ImVec2 p, ImU32 color, const char *label, float width) {
+    float measured = font->CalcTextSizeA(size, 1e8f, 0, label).x;
+    if (measured > width) size *= width / measured;
+    dl->AddText(font, size, p, color, label);
+}
+
+inline void background(ImDrawList *dl, ImVec2 size, float s) {
+    dl->AddRectFilledMultiColor(ImVec2(0, 0), size, IM_COL32(10, 26, 25, 255), IM_COL32(20, 57, 47, 255),
+                               IM_COL32(8, 27, 25, 255), IM_COL32(6, 17, 21, 255));
+    ImVec2 center(size.x * 0.78f, size.y * 0.48f);
+    for (int ring = 1; ring <= 7; ++ring) {
+        dl->AddCircle(center, ring * 64 * s, IM_COL32(120, 224, 178, 21), 80, s);
+    }
+    dl->AddLine(ImVec2(center.x, 0), ImVec2(center.x, size.y), IM_COL32(120, 224, 178, 19), s);
+    dl->AddLine(ImVec2(size.x * 0.52f, center.y), ImVec2(size.x, center.y), IM_COL32(120, 224, 178, 19), s);
+}
+
+inline ImVec2 artwork_crop(int width, int height, ImVec2 size) {
+    float panel = size.x / size.y, source = (float)width / height;
+    return ImVec2(source > panel ? (1 - panel / source) * 0.5f : 0,
+                  panel > source ? (1 - source / panel) * 0.5f : 0);
+}
+
+inline void artwork_shade(ImDrawList *dl, ImVec2 size) {
+    ImU32 left = IM_COL32(6, 22, 21, 234), right = IM_COL32(6, 22, 21, 198), clear = IM_COL32(6, 22, 21, 0);
+    dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(size.x * 0.53f, size.y), left, clear, clear, left);
+    dl->AddRectFilledMultiColor(ImVec2(size.x * 0.68f, 0), size, clear, right, right, clear);
+    dl->AddRectFilledMultiColor(ImVec2(0, size.y * 0.72f), size, clear, clear, left, left);
+}
+
+inline void artwork(ImDrawList *dl, ImTextureID image, int width, int height, ImVec2 size) {
+    ImVec2 crop = artwork_crop(width, height, size);
+    dl->AddImage(image, ImVec2(0, 0), size, crop, ImVec2(1 - crop.x, 1 - crop.y));
+    artwork_shade(dl, size);
+}
+
+inline void heading(ImFont *font, ImVec2 at, float s, float width) {
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(ImVec2(at.x, at.y), ImVec2(at.x + 44 * s, at.y + 4 * s), mint, 2 * s);
+    text(dl, font, 80 * s, ImVec2(at.x, at.y + 18 * s), ink, "Awakenowlink", width);
+}
+
+inline bool action(const char *id, const char *label, ImFont *font, ImVec2 at, float s, float width,
+                   bool primary, bool enabled = true) {
+    ImGui::SetCursorScreenPos(at);
+    ImGui::BeginDisabled(!enabled);
+    bool pressed = ImGui::InvisibleButton(id, ImVec2(width, 50 * s), ImGuiButtonFlags_EnableNav);
+    bool hot = ImGui::IsItemHovered() || ImGui::IsItemFocused();
+    ImVec2 end(at.x + width, at.y + 50 * s);
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    ImU32 fill = primary && enabled ? (hot ? IM_COL32(170, 255, 208, 255) : mint) : IM_COL32(20, 46, 42, 255);
+    dl->AddRectFilled(at, end, fill, 12 * s);
+    dl->AddRect(at, end, hot && enabled ? ink : edge, 12 * s, 0, s);
+    ImU32 color = !enabled ? muted : primary ? IM_COL32(9, 34, 30, 255) : ink;
+    text(dl, font, 27 * s, ImVec2(at.x + 17 * s, at.y + 8 * s), color, label, width - 34 * s);
+    ImGui::EndDisabled();
+    return pressed;
+}
+
+inline void video_card(ImDrawList *dl, ImFont *font, ImVec2 at, float s, float width, const char *title) {
+    ImVec2 end(at.x + width, at.y + 326 * s);
+    dl->AddRectFilled(at, end, IM_COL32(13, 34, 33, 255), 23 * s);
+    dl->AddRect(at, end, edge, 23 * s, 0, s);
+    text(dl, font, 35 * s, ImVec2(at.x + 24 * s, at.y + 15 * s), ink, title, width - 48 * s);
+}
+
+inline bool video_row(const char *id, const char *label, const char *value, ImFont *font, ImVec2 at, float s,
+                      float width, bool enabled = true) {
+    ImGui::SetCursorScreenPos(at);
+    ImGui::BeginDisabled(!enabled);
+    bool pressed = ImGui::InvisibleButton(id, ImVec2(width, 51 * s), ImGuiButtonFlags_EnableNav);
+    bool hot = ImGui::IsItemHovered() || ImGui::IsItemFocused();
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    ImVec2 end(at.x + width, at.y + 51 * s);
+    dl->AddRectFilled(at, end, hot && enabled ? IM_COL32(32, 70, 58, 255) : IM_COL32(21, 49, 44, 255), 9 * s);
+    text(dl, font, 24 * s, ImVec2(at.x + 13 * s, at.y + 10 * s), enabled ? ink : muted, label, width * 0.59f - 18 * s);
+    float vx = at.x + width * 0.62f;
+    text(dl, font, 24 * s, ImVec2(vx, at.y + 10 * s), enabled ? mint : muted, value, end.x - vx - 30 * s);
+    float x = end.x - 15 * s, y = at.y + 25 * s;
+    dl->AddLine(ImVec2(x - 4 * s, y - 5 * s), ImVec2(x + s, y), muted, 1.5f * s);
+    dl->AddLine(ImVec2(x + s, y), ImVec2(x - 4 * s, y + 5 * s), muted, 1.5f * s);
+    ImGui::EndDisabled();
+    return pressed;
+}
+}  // namespace awakenowlink

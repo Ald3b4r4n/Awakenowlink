@@ -1,0 +1,80 @@
+name: Awakenowlink Android release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vMAJOR.MINOR.PATCH)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: awakenowlink-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]
+          IFS=. read -r major minor patch <<< "${TAG#v}"
+          echo "LARECOMP_VERSION_NAME=${TAG#v}" >> "$GITHUB_ENV"
+          echo "LARECOMP_VERSION_CODE=$((major * 1000000 + minor * 1000 + patch))" >> "$GITHUB_ENV"
+      - name: Android SDK
+        run: sdkmanager "ndk;30.0.16248370" "cmake;3.30.4" "platforms;android-36" "build-tools;36.0.0"
+      - uses: actions/cache@v4
+        id: deps
+        with:
+          path: android/deps/out
+          key: android-deps-${{ runner.os }}-${{ hashFiles('android/deps/build_deps.sh', 'android/deps/build_gen_deps.sh') }}
+      - if: steps.deps.outputs.cache-hit != 'true'
+        name: Build ARM64 dependencies
+        run: |
+          bash android/deps/build_deps.sh
+          bash android/deps/build_gen_deps.sh
+      - name: Build signed APK
+        env:
+          KEYSTORE_B64: ${{ secrets.AWAKENOWLINK_KEYSTORE }}
+          LARECOMP_KEYSTORE_PASSWORD: ${{ secrets.AWAKENOWLINK_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" && test -n "$LARECOMP_KEYSTORE_PASSWORD"
+          umask 077
+          export LARECOMP_KEYSTORE="$RUNNER_TEMP/awakenowlink.keystore"
+          trap 'rm -f "$LARECOMP_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$LARECOMP_KEYSTORE"
+          (cd android && ./gradlew assembleRelease --no-daemon --console=plain)
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          "$sdk/apksigner" verify "$apk"
+          "$sdk/zipalign" -c -P 16 4 "$apk"
+          bash tools/check_apk.sh "$apk"
+          ! unzip -Z1 "$apk" | grep -Fx 'assets/res/launcher-wallpaper.png'
+          asset="$RUNNER_TEMP/Awakenowlink-$LARECOMP_VERSION_NAME-arm64.apk"
+          cp "$apk" "$asset"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$(basename "$asset")"; then
+              gh release upload "$TAG" "$asset"
+            fi
+          else
+            gh release create "$TAG" "$asset" --verify-tag --title "Awakenowlink $LARECOMP_VERSION_NAME" --generate-notes
+          fi
