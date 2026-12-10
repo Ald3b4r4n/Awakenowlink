@@ -10,9 +10,11 @@ package com.awakenowlink;
 
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.res.AssetManager;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.DocumentsContract;
@@ -37,6 +39,12 @@ public class AwakenowlinkActivity extends SDLActivity {
     private final AppUpdate updater = new AppUpdate(this);
 
     public void checkAppUpdate() { updater.check(true); }
+
+    public int batteryTemperature() {
+        Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        return battery == null ? Integer.MIN_VALUE
+                : battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+    }
 
     @Override
     protected String[] getLibraries() {
