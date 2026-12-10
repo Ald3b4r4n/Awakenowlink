@@ -440,6 +440,34 @@ static std::string check_copied_files(const std::string &root) {
     return "";
 }
 
+#ifdef __ANDROID__
+static void repair_android_romfs_metadata(const std::string &root) {
+    const std::string romfs = root + "/romfs/";
+    const std::string target = romfs + "build_info.txt";
+    if (file_exists(target) || !file_exists(romfs + "region_common")) return;
+
+    const GameVersion *version = game_version_of(root.c_str());
+    if (!version) return;
+    const std::string source = root + "/exefs/build_info.txt";
+    struct stat info;
+    if (stat(source.c_str(), &info) != 0 || !S_ISREG(info.st_mode) || info.st_size <= 0 || info.st_size > 64) return;
+    auto *check = game_romfs_check_begin(version);
+    if (!check) return;
+    bool expected = game_romfs_check_file(check, "build_info.txt", (uint64_t)info.st_size, NULL);
+    (void)game_romfs_check_end(check);
+    if (!expected) return;
+
+    // Older Android builds imported the metadata into exefs but skipped it in romfs.
+    const std::string temp = romfs + ".awakenowlink-build-info.tmp";
+    if (romfs_copy_file(source.c_str(), temp.c_str()) && rename(temp.c_str(), target.c_str()) == 0) {
+        game_files_changed();
+        fprintf(stderr, "[launcher] restored missing RomFS build metadata from the original import\n");
+    } else {
+        unlink(temp.c_str());
+    }
+}
+#endif
+
 // Every file there, but not all of them the game's (name and size) or not the game's sizes: a damaged, changed,
 // renamed or moved file (issue #391). Playable, so not a check_game_files() problem: the start screen shows it beside
 // "ready".
@@ -2611,6 +2639,9 @@ extern "C" void launcher_run(const char *root) {
     launcher_pad_open_all();
     io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
 
+#ifdef __ANDROID__
+    repair_android_romfs_metadata(g_root);
+#endif
     // an older version's game data image: the game reads the romfs/ folder itself now - 5.8 GB back
     if (check_copied_files(g_root).empty() && file_exists(g_root + "/romfs.bin") &&
         rt_remove_game_file(g_root.c_str(), "romfs.bin"))
@@ -3030,8 +3061,11 @@ extern "C" void launcher_run(const char *root) {
             bool android_home = false;
 #ifdef __ANDROID__
             android_home = page == MAIN && !update_only;
-            if (android_home && g_wallpaper)
-                awakenowlink::artwork(bg, (ImTextureID)g_wallpaper, g_wallpaper_w, g_wallpaper_h, ds);
+            if (android_home && g_wallpaper) {
+                static const char *layout = getenv("AWAKENOWLINK_WALLPAPER_FIT");
+                bool fit = layout && *layout == '1';
+                awakenowlink::artwork(bg, (ImTextureID)g_wallpaper, g_wallpaper_w, g_wallpaper_h, ds, fit);
+            }
             else if (android_home)
                 awakenowlink::background(bg, ds, s);
 #endif

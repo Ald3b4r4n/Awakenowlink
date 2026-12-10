@@ -5,8 +5,9 @@
 #include "runtime/ui/mobile/awakenowlink_home.h"
 
 int main(int argc, char **argv) {
-    if (argc != 6) return 2;
+    if (argc != 7) return 2;
     const bool ready = SDL_strcmp(argv[1], "setup") != 0;
+    const bool contain = SDL_strcmp(argv[6], "personal") == 0;
     const ImVec2 screen(1600, 720);
     SDL_Surface *image = SDL_CreateSurface((int)screen.x, (int)screen.y, SDL_PIXELFORMAT_RGBA32);
     if (!image) return 1;
@@ -29,7 +30,14 @@ int main(int argc, char **argv) {
         SDL_FRect src = {crop.x * wallpaper->w, crop.y * wallpaper->h,
                          (1 - 2 * crop.x) * wallpaper->w, (1 - 2 * crop.y) * wallpaper->h};
         SDL_SetTextureBlendMode(wall_texture, SDL_BLENDMODE_NONE);
+        if (contain) SDL_SetTextureColorMod(wall_texture, 70, 88, 84);
         if (!SDL_RenderTexture(renderer, wall_texture, &src, nullptr)) return 1;
+        if (contain) {
+            ImVec2 at = artwork_fit_origin(wallpaper->w, wallpaper->h, screen);
+            SDL_FRect full = {at.x, at.y, screen.x - 2 * at.x, screen.y - 2 * at.y};
+            SDL_SetTextureColorMod(wall_texture, 255, 255, 255);
+            if (!SDL_RenderTexture(renderer, wall_texture, nullptr, &full)) return 1;
+        }
         artwork_shade(ImGui::GetBackgroundDrawList(), screen);
     } else
         background(ImGui::GetBackgroundDrawList(), screen, 1);

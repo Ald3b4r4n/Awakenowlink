@@ -94,10 +94,16 @@ jobs:
           fi
           asset="$RUNNER_TEMP/Awakenowlink-$LARECOMP_VERSION_NAME-arm64.apk"
           cp "$apk" "$asset"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$(basename "$asset")"; then
-              gh release upload "$TAG" "$asset"
+          publish() {
+            local assets
+            if assets=$(gh release view "$TAG" --json assets --jq '.assets[].name'); then
+              grep -Fxq "$(basename "$asset")" <<< "$assets" || gh release upload "$TAG" "$asset"
+            else
+              gh release create "$TAG" "$asset" --verify-tag --title "Awakenowlink $LARECOMP_VERSION_NAME" --generate-notes
             fi
-          else
-            gh release create "$TAG" "$asset" --verify-tag --title "Awakenowlink $LARECOMP_VERSION_NAME" --generate-notes
-          fi
+          }
+          for delay in 0 5 15 30; do
+            sleep "$delay"
+            if publish; then exit 0; fi
+          done
+          exit 1

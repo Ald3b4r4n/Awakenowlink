@@ -8,8 +8,10 @@ val repo: File = rootDir.resolve("..").canonicalFile
 val deps: File = repo.resolve("android/deps/out")  // android/deps/build_deps.sh
 val gen = layout.buildDirectory.dir("generated/lasrecomp")
 val artwork = System.getenv("AWAKENOWLINK_ART_DIR")?.let(::file)
-val wallpaper = artwork?.resolve("wallpaper.png")?.takeIf { it.isFile } ?: repo.resolve("android/artwork/wallpaper.png")
-val appIcon = artwork?.resolve("icon.png")?.takeIf { it.isFile } ?: repo.resolve("android/artwork/icon.png")
+val customWallpaper = artwork?.resolve("wallpaper.png")?.takeIf { it.isFile }
+val customIcon = artwork?.resolve("icon.png")?.takeIf { it.isFile }
+val wallpaper = customWallpaper ?: repo.resolve("android/artwork/wallpaper.png")
+val appIcon = customIcon ?: repo.resolve("android/artwork/icon.png")
 
 android {
     namespace = "com.awakenowlink"
@@ -23,8 +25,9 @@ android {
         minSdk = 30
         targetSdk = 36
         // (release.yml and nightly.yml set the build's version and a code that grows)
-        versionCode = System.getenv("LARECOMP_VERSION_CODE")?.toInt() ?: 2001
-        versionName = System.getenv("LARECOMP_VERSION_NAME") ?: "0.2.1"
+        versionCode = System.getenv("LARECOMP_VERSION_CODE")?.toInt() ?: 2002
+        versionName = System.getenv("LARECOMP_VERSION_NAME") ?: "0.2.2"
+        buildConfigField("boolean", "PERSONAL_WALLPAPER", (customWallpaper != null).toString())
         ndk {
             abiFilters += "arm64-v8a"
         }
@@ -113,6 +116,7 @@ val prepareLasRecomp by tasks.registering {
     // release package (#868)
     val notices = repo.resolve("THIRD-PARTY-NOTICES.txt")
     inputs.files(res.values, libs, notices, wallpaper, appIcon)
+    inputs.property("personalIcon", customIcon != null)
     outputs.dir(gen)
     doLast {
         val out = gen.get().asFile
@@ -122,6 +126,12 @@ val prepareLasRecomp by tasks.registering {
         wallpaper.copyTo(out.resolve("assets/res/launcher-wallpaper.png"), overwrite = true)
         appIcon.copyTo(out.resolve("assets/res/icon.png"), overwrite = true)
         appIcon.copyTo(out.resolve("res/drawable-nodpi/awakenowlink_icon.png"), overwrite = true)
+        val backing = if (customIcon != null) "@drawable/awakenowlink_personal_backplate" else "@color/awakenowlink_icon_background"
+        val backingResource = out.resolve("res/values/awakenowlink_icon_backing.xml")
+        backingResource.parentFile.mkdirs()
+        backingResource.writeText("""
+            <resources><item type="drawable" name="awakenowlink_icon_backing">$backing</item></resources>
+        """.trimIndent())
         out.resolve("res/drawable-nodpi/awakenowlink_portrait.png").delete()
         out.resolve("res/mipmap-anydpi-v26/ic_awakenowlink_portrait.xml").delete()
     }

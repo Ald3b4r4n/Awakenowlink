@@ -1,7 +1,8 @@
 param(
     [ValidateSet('launcher', 'setup', 'shots')]
     [string] $Scenario = 'launcher',
-    [string] $Version = '0.2.1'
+    [string] $Version = '0.2.2',
+    [string] $Artwork = $env:AWAKENOWLINK_ART_DIR
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,8 +11,8 @@ $work = Join-Path $repo '.local-build/preview'
 $out = Join-Path $repo 'dist'
 $imgui = Join-Path $repo 'third_party/imgui'
 $font = Join-Path $repo 'third_party/fonts/Baloo2/Baloo2-SemiBold.ttf'
-$art = if ($env:AWAKENOWLINK_ART_DIR) { $env:AWAKENOWLINK_ART_DIR } else { Join-Path $repo 'android/artwork' }
-$edition = if ($env:AWAKENOWLINK_ART_DIR) { 'personal' } else { 'public' }
+$art = if ($Artwork) { $Artwork } else { Join-Path $repo 'android/artwork' }
+$edition = if ($Artwork) { 'personal' } else { 'public' }
 $wallpaper = Join-Path $art 'wallpaper.png'
 New-Item -ItemType Directory -Force $work,$out | Out-Null
 $env:TEMP = $work
@@ -43,7 +44,7 @@ try {
     if ($LASTEXITCODE) { throw 'Launcher preview compilation failed.' }
     $scenarios = if ($Scenario -eq 'shots') { @('launcher', 'setup') } else { @($Scenario) }
     foreach ($mode in $scenarios) {
-        & ./preview.exe $mode $font "$work/$mode.bmp" $wallpaper $Version
+        & ./preview.exe $mode $font "$work/$mode.bmp" $wallpaper $Version $edition
         if ($LASTEXITCODE) { throw 'Launcher preview rendering failed.' }
         python -c 'from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])' "$work/$mode.bmp" "$out/$mode-$edition.png"
         if ($LASTEXITCODE) { throw 'PNG export failed.' }

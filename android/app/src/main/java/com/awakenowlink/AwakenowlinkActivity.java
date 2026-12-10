@@ -49,6 +49,7 @@ public class AwakenowlinkActivity extends SDLActivity {
             copyAssets("res", new File(getFilesDir(), "res"));
             Os.setenv("LARECOMP_NATIVE_LIB_DIR", getApplicationInfo().nativeLibraryDir, true);
             Os.setenv("AWAKENOWLINK_VERSION", BuildConfig.VERSION_NAME, true);
+            Os.setenv("AWAKENOWLINK_WALLPAPER_FIT", BuildConfig.PERSONAL_WALLPAPER ? "1" : "0", true);
             // Upstream APKs have a different package identity and signing key.
             Os.setenv("LARECOMP_NO_UPDATE_CHECK", "1", true);
             Os.setenv("LARECOMP_GEN_DIR", new File(getFilesDir(), "gen").getAbsolutePath(), true);
@@ -561,11 +562,11 @@ public class AwakenowlinkActivity extends SDLActivity {
                lower.endsWith(".nsz") || lower.endsWith(".xcz");
     }
 
-    private static boolean exefsFile(Doc file) {
+    private static boolean executableFile(Doc file) {
         if (file.isDir()) return false;
         String n = file.name;
         return n.equals("main") || n.equals("main.npdm") || n.equals("rtld") || n.equals("sdk") ||
-               n.equals("build_info.txt") || n.matches("subsdk[0-9]+");
+               n.matches("subsdk[0-9]+");
     }
 
     // As runtime/ui/launcher.mm find_game: exefs = the folder with main and main.npdm, romfs = the folder with
@@ -643,8 +644,9 @@ public class AwakenowlinkActivity extends SDLActivity {
             if (found[0] == null || found[1] == null) return unusable ? 2 : 1;
             List<Doc> exe = importEntries(tree, found[0]);
             List<Doc> rom = importEntries(tree, found[1]);
-            exe.removeIf(k -> !exefsFile(k));
-            rom.removeIf(k -> exefsFile(k) || k.name.equals("exefs") || k.name.equals("romfs"));
+            // Some extractors also put the RomFS build metadata in exefs. Keep it in both inputs when present.
+            exe.removeIf(k -> !executableFile(k) && (k.isDir() || !k.name.equals("build_info.txt")));
+            rom.removeIf(k -> executableFile(k) || k.name.equals("exefs") || k.name.equals("romfs"));
             done = 0;
             total = treeBytes(tree, exe) + treeBytes(tree, rom);
             nativeImportProgress(0, total);

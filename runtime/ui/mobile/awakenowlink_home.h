@@ -39,9 +39,19 @@ inline void artwork_shade(ImDrawList *dl, ImVec2 size) {
     dl->AddRectFilledMultiColor(ImVec2(0, size.y * 0.72f), size, clear, clear, left, left);
 }
 
-inline void artwork(ImDrawList *dl, ImTextureID image, int width, int height, ImVec2 size) {
+inline ImVec2 artwork_fit_origin(int width, int height, ImVec2 size) {
+    float scale = size.x / width < size.y / height ? size.x / width : size.y / height;
+    return ImVec2((size.x - width * scale) * 0.5f, (size.y - height * scale) * 0.5f);
+}
+
+inline void artwork(ImDrawList *dl, ImTextureID image, int width, int height, ImVec2 size, bool contain) {
     ImVec2 crop = artwork_crop(width, height, size);
-    dl->AddImage(image, ImVec2(0, 0), size, crop, ImVec2(1 - crop.x, 1 - crop.y));
+    dl->AddImage(image, ImVec2(0, 0), size, crop, ImVec2(1 - crop.x, 1 - crop.y),
+                 contain ? IM_COL32(70, 88, 84, 255) : IM_COL32_WHITE);
+    if (contain) {
+        ImVec2 at = artwork_fit_origin(width, height, size);
+        dl->AddImage(image, at, ImVec2(size.x - at.x, size.y - at.y));
+    }
     artwork_shade(dl, size);
 }
 
