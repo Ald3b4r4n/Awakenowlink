@@ -41,7 +41,7 @@ jobs:
           echo "LARECOMP_VERSION_CODE=$((major * 1000000 + minor * 1000 + patch))" >> "$GITHUB_ENV"
       - name: Android SDK
         run: sdkmanager "ndk;30.0.16248370" "cmake;3.30.4" "platforms;android-36" "build-tools;36.0.0"
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: deps
         with:
           path: android/deps/out
@@ -51,6 +51,12 @@ jobs:
         run: |
           bash android/deps/build_deps.sh
           bash android/deps/build_gen_deps.sh
+      - uses: actions/cache/save@v4
+        if: steps.deps.outputs.cache-hit != 'true'
+        with:
+          path: android/deps/out
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+      - uses: gradle/actions/setup-gradle@v4
       - name: Build signed APK
         env:
           KEYSTORE_B64: ${{ secrets.AWAKENOWLINK_KEYSTORE }}
@@ -61,7 +67,15 @@ jobs:
           export LARECOMP_KEYSTORE="$RUNNER_TEMP/awakenowlink.keystore"
           trap 'rm -f "$LARECOMP_KEYSTORE"' EXIT
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$LARECOMP_KEYSTORE"
-          (cd android && ./gradlew assembleRelease --no-daemon --console=plain)
+          init="$RUNNER_TEMP/maven-mirror.gradle"
+          cat > "$init" <<'GRADLE'
+          beforeSettings { settings ->
+              def central = 'https://maven-central.storage-download.googleapis.com/maven2/'
+              settings.pluginManagement.repositories.maven { setUrl(central) }
+              settings.dependencyResolutionManagement.repositories.maven { setUrl(central) }
+          }
+          GRADLE
+          (cd android && ./gradlew assembleRelease --init-script "$init" --no-daemon --console=plain)
       - name: Verify and publish
         env:
           GH_TOKEN: ${{ github.token }}
