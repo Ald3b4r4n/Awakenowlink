@@ -95,9 +95,14 @@ jobs:
           asset="$RUNNER_TEMP/Awakenowlink-$LARECOMP_VERSION_NAME-arm64.apk"
           cp "$apk" "$asset"
           publish() {
-            local assets
-            if assets=$(gh release view "$TAG" --json assets --jq '.assets[].name'); then
-              grep -Fxq "$(basename "$asset")" <<< "$assets" || gh release upload "$TAG" "$asset"
+            local current
+            if current=$(gh release view "$TAG" --json isDraft,assets --jq '.isDraft, .assets[].name'); then
+              if ! grep -Fxq "$(basename "$asset")" <<< "$current"; then
+                gh release upload "$TAG" "$asset" || return 1
+              fi
+              if [[ "$current" == true$'\n'* || "$current" == true ]]; then
+                gh release edit "$TAG" --draft=false
+              fi
             else
               gh release create "$TAG" "$asset" --verify-tag --title "Awakenowlink $LARECOMP_VERSION_NAME" --generate-notes
             fi
