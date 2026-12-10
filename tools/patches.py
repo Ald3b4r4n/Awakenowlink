@@ -1122,3 +1122,5 @@ HOOKS = {
     BGM_PLAY_SITE: (0xd10403ff, (), 'sub sp, sp, #0x100: a song started by name (achievements)'),
     CUCCO_ATTACK_SITE: (0x320003e8, (), 'mov w8, #1: a cucco calls its flock (achievements)'),
 }
+if A.SWORD_CHARGE_DELAY_SITE:
+    HOOKS[A.SWORD_CHARGE_DELAY_SITE] = (0x54ff78cb, (), "b.lt: Link's sword charge counter is below its threshold")

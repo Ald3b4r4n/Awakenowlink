@@ -79,7 +79,8 @@ for address, expected in fixture['patches'].items():
     gen = SimpleNamespace(base=address, nso=SimpleNamespace(image=struct.pack('<I', int(expected['word'], 16))))
     code = patches.PATCHES[address](gen, address)
     assert hashlib.sha256(code.encode()).hexdigest() == expected['sha256'], f'Patch output changed at {address:x}'
-assert hashlib.sha256(json.dumps(patches.HOOKS, sort_keys=True).encode()).hexdigest() == fixture['hooks_sha256']
+base_hooks = {site: hook for site, hook in patches.HOOKS.items() if site != ADDRESS.SWORD_CHARGE_DELAY_SITE}
+assert hashlib.sha256(json.dumps(base_hooks, sort_keys=True).encode()).hexdigest() == fixture['hooks_sha256']
 assert addr_text('f_@HAS_ITEM@(c);') == f'f_{ADDRESS.HAS_ITEM:x}(c);'
 try:
     addr_text('@UNKNOWN_ADDRESS@')
@@ -92,7 +93,10 @@ assert all(a < 0x7004000000 for a in list(patches.PATCHES) + list(patches.HOOKS)
 for key in VERSIONS:
     select_version(key)
     p = importlib.reload(patches)
-    assert len(p.PATCHES) == len(fixture['patches']) and len(p.HOOKS) == len(patches.HOOKS), key
+    charge_site = ADDRESS.SWORD_CHARGE_DELAY_SITE
+    assert len(p.PATCHES) == len(fixture['patches']) and len(p.HOOKS) == len(base_hooks) + bool(charge_site), key
+    if charge_site:
+        assert p.HOOKS[charge_site][:2] == (0x54ff78cb, ()), key
     assert set(p.PATCHES) | set(p.HOOKS) <= set(tables[key][0].values()), key
 select_version('v1_0_0')
 patches = importlib.reload(patches)
