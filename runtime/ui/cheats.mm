@@ -104,7 +104,7 @@ static void player_cheats() {
 static void combat_cheats() {
     if (!GA(SWORD_CHARGE_DELAY_SITE)) opt_disable_next();
     if (opt_toggle("Instant sword charge", &g_settings.cheat_charge, false,
-                   GA(SWORD_CHARGE_DELAY_SITE) ? "Hold the sword button to prepare a spin attack immediately."
+                   GA(SWORD_CHARGE_DELAY_SITE) ? "Hold the sword button to charge instantly. Release it to spin."
                                               : "Available with game version 1.0.0."))
         settings_save();
     if (opt_toggle("Infinite ammo", &g_settings.cheat_ammo, false,

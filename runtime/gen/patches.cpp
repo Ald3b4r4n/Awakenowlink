@@ -658,7 +658,7 @@ PatchSet build_patches(const std::string &version_key) {
         H[A(site)] = h;
     };
     if (A("SWORD_CHARGE_DELAY_SITE"))
-        hook("SWORD_CHARGE_DELAY_SITE", 0x54ffdc0b, {});  // b.lt: wait for the charge counter to reach its threshold.
+        hook("SWORD_CHARGE_DELAY_SITE", 0x54ff78cb, {});  // b.lt: Link's sword charge counter is below its threshold.
     hook("BUFF_MUSIC_PICKUP_SITE", 0x97ccd77b, {});            // bl main+0xaf560: Guardian Acorn / Piece of Power music
     hook("BUFF_MUSIC_FLAGS_SITES_0", 0xb95b8d15, {});          // ldr w21, [x8, #0x1b8c]: music update, power-up sound flag
     hook("BUFF_MUSIC_FLAGS_SITES_1", 0xb95b8d14, {});          // ldr w20: zone music

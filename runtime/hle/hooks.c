@@ -88,7 +88,10 @@ static int hook_id(uint64_t site) {
 int rt_hook(Cpu *c, uint64_t site) {
     switch (hook_id(site)) {
     case H_SWORD_CHARGE_DELAY_SITE:
-        return g_settings.cheat_charge;  // Fall through to the game's own charged-state assignment.
+        if (!g_settings.cheat_charge) return 0;
+        // Keep the counter and the charged flag consistent. The game's next instruction sets the flag.
+        ST32(c->x[8] + 4, (uint32_t)c->v[1]);  // s1 holds the threshold for this check.
+        return 1;
     case H_MB_SEEN_SITE:  // MB_SEEN_SITE - ldr x8, [x21]: an actor seen
         rt_mb_seen(c->x[21]);
         return 0;

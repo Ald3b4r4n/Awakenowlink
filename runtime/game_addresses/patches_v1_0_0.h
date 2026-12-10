@@ -4,7 +4,7 @@
 // An X-macro list (no include guard): included with GA_ADDR(name, value) defined (runtime/game_addresses.h).
 
 // Patch sites and targets
-GA_ADDR(SWORD_CHARGE_DELAY_SITE,          0x7000d1300c)
+GA_ADDR(SWORD_CHARGE_DELAY_SITE,          0x7000d374e0)
 GA_ADDR(ASPECT_LITERAL,                   0x70016afba4)
 GA_ADDR(ASPECT_SITES_0,                   0x700001092c)
 GA_ADDR(ASPECT_SITES_1,                   0x7000010b58)
