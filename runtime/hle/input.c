@@ -471,11 +471,13 @@ bool input_gamepad_connected(void) { return pad != NULL; }
 #if PLAT_TOUCH
 bool touch_handle_event(const SDL_Event *e);
 uint64_t touch_buttons(void);
+bool touch_jump_held(void);
 void touch_stick(int32_t *lx, int32_t *ly);
 void touch_pad_used(void);
 #else
 static bool touch_handle_event(const SDL_Event *e) { (void)e; return false; }
 static uint64_t touch_buttons(void) { return 0; }
+static bool touch_jump_held(void) { return false; }
 static void touch_stick(int32_t *lx, int32_t *ly) { *lx = *ly = 0; }
 static void touch_pad_used(void) {}
 #endif
@@ -1000,7 +1002,13 @@ static void fill_state(Cpu *c) {
     *(uint64_t *)(s + 8) = b;
     extern void cheat_jump_tick(uint64_t frame, bool held, bool menu);
     extern uint64_t renderer_present_count(void);
-    cheat_jump_tick(renderer_present_count(), (b & (1ull << BTN_ZL)) != 0, menu);
+    if (g_settings.cheat_double_jump || g_settings.cheat_moon_jump) {
+        extern bool pause_menu_shown(void);
+        const bool jump_pressed = touch_jump_held() || (b & (1ull << BTN_ZL)) != 0;
+        cheat_jump_tick(renderer_present_count(), jump_pressed, menu || pause_menu_shown());
+    } else {
+        cheat_jump_tick(0, false, true);
+    }
     static uint64_t last_b;
     if (b != last_b && getenv("LARECOMP_INPUT")) LOG("[input] id %#x buttons %#llx (sampling %lld, lr %llx)\n", id, (unsigned long long)b, (long long)sampling, c->x[30]);
     last_b = b;

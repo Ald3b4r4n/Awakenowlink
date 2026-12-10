@@ -123,12 +123,12 @@ static void combat_cheats() {
 
 static void movement_cheats() {
     if (opt_toggle("Double jump", &g_settings.cheat_double_jump, false,
-                   "Jump with Roc's Feather, then tap ZL in the air for a second boost.")) {
+                   "Jump with Roc's Feather, then tap Jump on screen or ZL on the controller for a second boost.")) {
         if (g_settings.cheat_double_jump) g_settings.cheat_moon_jump = false;
         settings_save();
     }
     if (opt_toggle("Moon jump", &g_settings.cheat_moon_jump, false,
-                   "Hold ZL to rise. Release ZL to fall.")) {
+                   "Hold Jump on screen or ZL on the controller to rise, even without Roc's Feather. Release to fall.")) {
         if (g_settings.cheat_moon_jump) g_settings.cheat_double_jump = false;
         settings_save();
     }

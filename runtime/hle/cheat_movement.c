@@ -20,7 +20,7 @@ RT_ON_RESET(cheat_movement_reset) {
 }
 
 void cheat_jump_tick(uint64_t frame, bool held, bool menu) {
-    if ((!g_settings.cheat_double_jump && !g_settings.cheat_moon_jump) || menu) {
+    if (menu) {
         jump.player = 0;
         return;
     }
@@ -49,7 +49,9 @@ void cheat_jump_tick(uint64_t frame, bool held, bool menu) {
     float dt = fminf((float)(now - jump.when) * 1e-9f, 0.05f);
     if (dt < 0.004f) return;  // The guest can poll its controller more than once per simulation step.
     jump.when = now;
-    if (!held && jump.boost_time <= 0 && fabsf(y - jump.last) < 0.012f) {
+    // Holding Moon Jump on entry still allows the floor to be detected.
+    if (!(g_settings.cheat_moon_jump && held && jump.grounded) &&
+        jump.boost_time <= 0 && fabsf(y - jump.last) < 0.012f) {
         if (jump.still < 5) ++jump.still;
         if (jump.still >= 5) {
             jump.floor = y;

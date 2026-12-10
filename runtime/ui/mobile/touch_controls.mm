@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include "imgui.h"
+#include "../i18n.h"
 #include "../plastic.h"
 #include "../../game_addresses.h"
 
@@ -52,6 +53,7 @@ ImTextureID ui_game_icon(const char *name);  // runtime/ui/triforce_icons.mm
 enum { BTN_A = 0, BTN_B, BTN_X, BTN_Y, BTN_L = 6, BTN_R, BTN_ZL, BTN_ZR, BTN_PLUS, BTN_MINUS,
        BTN_LEFT, BTN_UP, BTN_RIGHT, BTN_DOWN };  // (input.c's bits)
 #define BIT(b) (1ull << (b))
+static constexpr uint64_t kJumpTouch = BIT(32);  // Overlay input, outside the game's controller bits.
 enum { C_STICK = 0, C_A, C_B, C_X, C_Y, C_L, C_R, C_ZL, C_ZR, C_PLUS, C_MINUS, C_MENU, C_START, C_EDIT, C_COUNT };
 static_assert(C_COUNT == TOUCH_NCTL, "settings.h TOUCH_NCTL");
 // (the ini names: settings.c's touch_control_name, this order)
@@ -65,9 +67,8 @@ static const uint32_t kShown[X_COUNT] = {
     M(C_STICK) | M(C_A) | M(C_B) | M(C_X) | M(C_Y) | M(C_L) | M(C_R) | M(C_PLUS) | M(C_MINUS) | M(C_MENU),
     M(C_STICK) | M(C_A) | M(C_B) | M(C_L) | M(C_R) | M(C_PLUS) | M(C_MINUS) | M(C_MENU),
 };
-// (the editor: play's controls; the editor's own button while the setting shows it. ZL / ZR do nothing in the game:
-// never shown, their slots kept for the settings file)
-#define EDITABLE (kShown[X_PLAY] & (g_settings.touch_edit_button ? ~0u : ~M(C_EDIT)))
+// The jump button uses the reserved ZL layout slot so the editor can save its position.
+#define EDITABLE ((kShown[X_PLAY] | M(C_ZL)) & (g_settings.touch_edit_button ? ~0u : ~M(C_EDIT)))
 
 typedef struct {
     float x, y, r;       // centre and radius (round) / half height (pills: width 2.2 * r)
@@ -118,12 +119,12 @@ static void defaults(float w, float h) {
     g_ctl[C_Y] = {fx - gap, fy, br, BIT(BTN_Y), "Y", false};
     // L and R on the diamond's diagonal, as far out as each other (0.27), each angled to clear its two neighbours
     // evenly: R between X and A (up right), L between Y and B (down left). + straight above R, - out past L along
-    // the bottom. ZL / ZR: never shown (wanted)
+    // the bottom. Put the jump button just inside the face buttons.
     float sr = 0.064f * s, d = 0.27f * s;
     const float ra = -46 * 3.14159265f / 180, la = 137 * 3.14159265f / 180;
     g_ctl[C_R] = {fx + cosf(ra) * d, fy + sinf(ra) * d, sr, BIT(BTN_R), "R", false};
     g_ctl[C_L] = {fx + cosf(la) * d, fy + sinf(la) * d, sr, BIT(BTN_L), "L", false};
-    g_ctl[C_ZL] = {0.26f * s, 0.10f * s, sr * 0.8f, BIT(BTN_ZL), "ZL", false};
+    g_ctl[C_ZL] = {fx - 0.28f * s, fy - 0.15f * s, br, kJumpTouch, "Jump", false};
     g_ctl[C_ZR] = {w - 0.26f * s, 0.10f * s, sr * 0.8f, BIT(BTN_ZR), "ZR", false};
     float mr = 0.040f * s;
     g_ctl[C_PLUS] = {g_ctl[C_R].x, fy - 0.42f * s, mr, BIT(BTN_PLUS), "+", false};
@@ -551,7 +552,8 @@ static bool handle(const SDL_Event *e, bool *toggle_menu) {
     return true;
 }
 
-extern "C" uint64_t touch_buttons(void) { return g_editing ? 0 : g_buttons | g_nav; }
+extern "C" uint64_t touch_buttons(void) { return g_editing ? 0 : (g_buttons | g_nav) & ~kJumpTouch; }
+extern "C" bool touch_jump_held(void) { return (g_buttons.load() & kJumpTouch) != 0; }
 extern "C" void touch_stick(int32_t *lx, int32_t *ly) { *lx = g_editing ? 0 : g_lx.load(), *ly = g_editing ? 0 : g_ly.load(); }
 
 // ---- what the game shows, what Link has
@@ -576,6 +578,7 @@ static uint32_t g_items_word, g_upgrades;  // (the live save's: the items owned;
 static int g_slot_x, g_slot_y;  // (0 / 1, the sword's and shield's slots, never sit on X / Y: an empty one reads 0)
 static uint32_t wanted(int ctx) {
     uint32_t m = kShown[ctx] & (g_settings.touch_edit_button ? ~0u : ~M(C_EDIT));
+    if (ctx == X_PLAY && (g_settings.cheat_double_jump || g_settings.cheat_moon_jump)) m |= M(C_ZL);
     if (ctx == X_PLAY || ctx == X_ITEMS) {  // (the items page too: X / Y show what's just been equipped)
         g_items_word = LD32(GA(LIVE_SAVE) + 0x5568), g_upgrades = LD8(GA(LIVE_SAVE) + 0x555C);
         g_slot_y = LD8(GA(LIVE_SAVE) + 0x5562), g_slot_x = LD8(GA(LIVE_SAVE) + 0x5563);
@@ -831,6 +834,10 @@ extern "C" void touch_draw(ImDrawList *dl, float w, float h, ImFont *font, ImFon
             float u = r * 0.42f;
             for (int k = -1; k <= 1; k++)
                 dl->AddLine(ImVec2(c.x - u, c.y + k * u * 0.6f), ImVec2(c.x + u, c.y + k * u * 0.6f), ink, 3 * th);
+            continue;
+        }
+        if (i == C_ZL) {
+            label_text(dl, menu_font, r * 0.64f, p, L(c.label), ink, !disc);
             continue;
         }
         const char *in = g_editing && i != C_X && i != C_Y ? icon_of(X_PLAY, i) : icon_of(ctx, i);
