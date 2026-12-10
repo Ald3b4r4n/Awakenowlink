@@ -20,6 +20,7 @@ class UnknownGameVersion(Exception):
 def load_table(path):
     values = {}
     for line in Path(path).read_text(encoding='utf-8').splitlines():
+        line = line.split('//', 1)[0].rstrip()
         if not line.startswith('GA_ADDR'):
             continue
         match = re.fullmatch(r'GA_ADDR\(([A-Z][A-Z0-9_]*),\s+(0x[0-9a-f]+)\)', line)
