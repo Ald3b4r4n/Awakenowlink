@@ -86,7 +86,12 @@ jobs:
           "$sdk/apksigner" verify "$apk"
           "$sdk/zipalign" -c -P 16 4 "$apk"
           bash tools/check_apk.sh "$apk"
-          ! unzip -Z1 "$apk" | grep -Fx 'assets/res/launcher-wallpaper.png'
+          if [[ -d android/artwork ]]; then
+            unzip -p "$apk" assets/res/launcher-wallpaper.png | cmp - android/artwork/wallpaper.png
+            unzip -p "$apk" assets/res/icon.png | cmp - android/artwork/icon.png
+          else
+            ! unzip -Z1 "$apk" | grep -Fx 'assets/res/launcher-wallpaper.png'
+          fi
           asset="$RUNNER_TEMP/Awakenowlink-$LARECOMP_VERSION_NAME-arm64.apk"
           cp "$apk" "$asset"
           if gh release view "$TAG" >/dev/null 2>&1; then

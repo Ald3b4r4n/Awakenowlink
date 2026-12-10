@@ -16,7 +16,7 @@ The launcher exposes dynamic resolution, the frame rate target, bilinear scaling
 
 ## Build and release
 
-See [the Android build guide](docs/android.md). The Windows build script puts its release APK in **dist** and cleans the intermediates. Local artwork overrides are passed through **AWAKENOWLINK_ART_DIR**. A build with local artwork ends in **-personal-arm64.apk**. Public builds use the built-in fallback assets.
+See [the Android build guide](docs/android.md). The Windows build script puts its release APK in **dist** and cleans the intermediates. Local artwork overrides are passed through **AWAKENOWLINK_ART_DIR**. A build with local artwork ends in **-personal-arm64.apk**. Public builds use the [original artwork](android/artwork).
 
 Pushing a tag in the form **vMAJOR.MINOR.PATCH** builds, verifies and publishes a signed APK. Release signing credentials live in GitHub repository secrets. Preserve the signing certificate across releases so Android can update the existing installation.
 

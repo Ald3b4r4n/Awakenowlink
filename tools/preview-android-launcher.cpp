@@ -1,10 +1,11 @@
 #include <SDL3/SDL.h>
+#include <string>
 #include "imgui.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include "runtime/ui/mobile/awakenowlink_home.h"
 
 int main(int argc, char **argv) {
-    if (argc != 5) return 2;
+    if (argc != 6) return 2;
     const bool ready = SDL_strcmp(argv[1], "setup") != 0;
     const ImVec2 screen(1600, 720);
     SDL_Surface *image = SDL_CreateSurface((int)screen.x, (int)screen.y, SDL_PIXELFORMAT_RGBA32);
@@ -53,7 +54,8 @@ int main(int argc, char **argv) {
     text(dl, font, 24, ImVec2(90, 602), ready ? mint : IM_COL32(255, 184, 102, 255),
          ready ? "Game files ready." : "Set up the game files to play.", 650);
     if (ready) text(dl, font, 23, ImVec2(90, 632), muted, "Nintendo Switch", 650);
-    text(dl, font, 30, ImVec2(1387, 586), ink, "Android  /  0.2.0", 153);
+    const std::string version = std::string("Android  /  ") + argv[5];
+    text(dl, font, 30, ImVec2(1387, 586), ink, version.c_str(), 153);
     text(dl, font, 24, ImVec2(1365, 618), ink, "Check for updates", 175);
     text(dl, font, 24, ImVec2(1410, 653), mint, "Antonio Rafael", 130);
     ImGui::End();

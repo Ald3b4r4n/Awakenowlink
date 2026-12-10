@@ -8,8 +8,8 @@ val repo: File = rootDir.resolve("..").canonicalFile
 val deps: File = repo.resolve("android/deps/out")  // android/deps/build_deps.sh
 val gen = layout.buildDirectory.dir("generated/lasrecomp")
 val artwork = System.getenv("AWAKENOWLINK_ART_DIR")?.let(::file)
-val wallpaper = artwork?.resolve("wallpaper.png")?.takeIf { it.isFile }
-val portrait = artwork?.resolve("icon.png")?.takeIf { it.isFile }
+val wallpaper = artwork?.resolve("wallpaper.png")?.takeIf { it.isFile } ?: repo.resolve("android/artwork/wallpaper.png")
+val appIcon = artwork?.resolve("icon.png")?.takeIf { it.isFile } ?: repo.resolve("android/artwork/icon.png")
 
 android {
     namespace = "com.awakenowlink"
@@ -20,12 +20,11 @@ android {
         // (nightly builds: .github/workflows/nightly.yml installs them as their own app, beside the release one)
         applicationId = System.getenv("LARECOMP_APPLICATION_ID") ?: "com.awakenowlink.android"
         manifestPlaceholders["appLabel"] = System.getenv("LARECOMP_APP_LABEL") ?: "Awakenowlink"
-        manifestPlaceholders["appIcon"] = if (portrait != null) "@mipmap/ic_awakenowlink_portrait" else "@mipmap/ic_awakenowlink"
         minSdk = 30
         targetSdk = 36
         // (release.yml and nightly.yml set the build's version and a code that grows)
-        versionCode = System.getenv("LARECOMP_VERSION_CODE")?.toInt() ?: 1
-        versionName = System.getenv("LARECOMP_VERSION_NAME") ?: "0.1.0"
+        versionCode = System.getenv("LARECOMP_VERSION_CODE")?.toInt() ?: 2001
+        versionName = System.getenv("LARECOMP_VERSION_NAME") ?: "0.2.1"
         ndk {
             abiFilters += "arm64-v8a"
         }
@@ -113,37 +112,18 @@ val prepareLasRecomp by tasks.registering {
     // the licence texts of everything above and in gen.zip (tools/notices.py), at the root of the .apk as in every
     // release package (#868)
     val notices = repo.resolve("THIRD-PARTY-NOTICES.txt")
-    inputs.files(res.values, libs, notices, listOfNotNull(wallpaper, portrait))
+    inputs.files(res.values, libs, notices, wallpaper, appIcon)
     outputs.dir(gen)
     doLast {
         val out = gen.get().asFile
         notices.copyTo(out.resolve("root/THIRD-PARTY-NOTICES.txt"), overwrite = true)
         for (lib in libs) lib.copyTo(out.resolve("jniLibs/arm64-v8a/${lib.name}"), overwrite = true)
         for ((name, f) in res) f.copyTo(out.resolve("assets/res/$name"), overwrite = true)
-        val windowIcon = out.resolve("assets/res/icon.png")
-        if (portrait != null) portrait.copyTo(windowIcon, overwrite = true) else windowIcon.delete()
-        val bg = out.resolve("assets/res/launcher-wallpaper.png")
-        if (wallpaper != null) wallpaper.copyTo(bg, overwrite = true) else bg.delete()
-        val foreground = out.resolve("res/drawable-nodpi/awakenowlink_portrait.png")
-        val icon = out.resolve("res/mipmap-anydpi-v26/ic_awakenowlink_portrait.xml")
-        if (portrait != null) {
-            portrait.copyTo(foreground, overwrite = true)
-            icon.parentFile.mkdirs()
-            icon.writeText("""
-                <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-                    <background android:drawable="@color/awakenowlink_icon_background"/>
-                    <foreground>
-                        <inset android:drawable="@drawable/awakenowlink_portrait" android:inset="22%"/>
-                    </foreground>
-                    <monochrome>
-                        <inset android:drawable="@drawable/awakenowlink_portrait" android:inset="22%"/>
-                    </monochrome>
-                </adaptive-icon>
-            """.trimIndent())
-        } else {
-            foreground.delete()
-            icon.delete()
-        }
+        wallpaper.copyTo(out.resolve("assets/res/launcher-wallpaper.png"), overwrite = true)
+        appIcon.copyTo(out.resolve("assets/res/icon.png"), overwrite = true)
+        appIcon.copyTo(out.resolve("res/drawable-nodpi/awakenowlink_icon.png"), overwrite = true)
+        out.resolve("res/drawable-nodpi/awakenowlink_portrait.png").delete()
+        out.resolve("res/mipmap-anydpi-v26/ic_awakenowlink_portrait.xml").delete()
     }
 }
 // The game code builder's files, unpacked by the activity into <internal files>/gen (runtime/gamebuild.c): zig's lib/,

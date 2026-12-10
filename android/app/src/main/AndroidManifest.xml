@@ -18,7 +18,7 @@
 
     <application
         android:label="${appLabel}"
-        android:icon="${appIcon}"
+        android:icon="@mipmap/ic_awakenowlink"
         android:allowBackup="false"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
         android:enableOnBackInvokedCallback="false"
