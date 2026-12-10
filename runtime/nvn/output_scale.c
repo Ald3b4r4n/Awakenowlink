@@ -19,6 +19,7 @@
 #endif
 #ifdef __ANDROID__
 #include <android/thermal.h>
+#include "../platform.h"
 #endif
 #include <stdlib.h>
 #include <string.h>
@@ -411,20 +412,29 @@ static int cmp_double(const void *a, const void *b) {
     return x < y ? -1 : x > y;
 }
 
-// game_ms: the game's GPU time of the last frame (< 0: unknown); win_ms: the window step's (< 0: unknown / not counted)
-static void dyn_update(double now, double game_ms, double win_ms, double lines) {
 #ifdef __ANDROID__
-    // The manager lives with the process. Sampling here keeps the governor's state on the render thread.
+int output_scale_android_thermal_status(void) {
+    // Share the status between the governor and HUD, including play at a fixed resolution.
     static AThermalManager *thermal;
-    static double sample_at;
+    static AThermalStatus state = ATHERMAL_STATUS_ERROR;
+    static uint64_t sample_at;
+    uint64_t now = plat_now_ns();
     if (now >= sample_at) {
-        sample_at = now + 2.0;
+        sample_at = now + 2000000000ull;
         if (!thermal) thermal = AThermal_acquireManager();
-        AThermalStatus state = AThermal_getCurrentThermalStatus(thermal);
+        state = thermal ? AThermal_getCurrentThermalStatus(thermal) : ATHERMAL_STATUS_ERROR;
         if (state != ATHERMAL_STATUS_ERROR)
             output_scale_thermal(state >= ATHERMAL_STATUS_CRITICAL ? 3 : state >= ATHERMAL_STATUS_SEVERE ? 2 :
                                  state >= ATHERMAL_STATUS_LIGHT ? 1 : 0);
     }
+    return state;
+}
+#endif
+
+// game_ms: the game's GPU time of the last frame (< 0: unknown); win_ms: the window step's (< 0: unknown / not counted)
+static void dyn_update(double now, double game_ms, double win_ms, double lines) {
+#ifdef __ANDROID__
+    output_scale_android_thermal_status();
 #endif
     static int no_gpu = -1;
     if (no_gpu < 0) no_gpu = getenv("LARECOMP_DYN_NO_GPU") && atoi(getenv("LARECOMP_DYN_NO_GPU"));

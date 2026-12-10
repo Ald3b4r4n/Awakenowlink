@@ -66,6 +66,7 @@ typedef struct {
     bool notify_devices; // Interface > Notifications: a pop-up when a controller connects / disconnects (ui/notice.mm)
     bool discord_presence; // Interface: Discord Rich Presence, "Playing ReAwakening" on Discord (runtime/discord.c)
     bool fps_advanced;   // Show advanced information: the frame rate counter as a developer overlay (menu.mm perf_overlay)
+    bool fps_thermal;    // Android: battery temperature and thermal status beside FPS
     int dpad_mode;       // DPAD_*: what the d-pad (and arrow keys) do in play: nothing, items (runtime/hle/dpad_items.c), move Link
     bool rumble;         // controller vibration from the game (runtime/hle/input.c)
     int rumble_strength; // its intensity, percent (25 / 50 / 75 / 100)

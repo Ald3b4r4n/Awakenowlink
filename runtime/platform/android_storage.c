@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 #include <jni.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -69,6 +70,18 @@ bool android_call(const char *method) {
     }
     (*env)->DeleteLocalRef(env, act);
     return ok;
+}
+
+int android_battery_temperature(void) {
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    if (!env) return INT_MIN;
+    jobject act = (jobject)SDL_GetAndroidActivity();
+    if (!act) return INT_MIN;
+    jmethodID m = activity_method(env, act, "batteryTemperature", "()I");
+    int temperature = m ? (*env)->CallIntMethod(env, act, m) : INT_MIN;
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env), temperature = INT_MIN;
+    (*env)->DeleteLocalRef(env, act);
+    return temperature;
 }
 
 bool android_driver_error_dialog(const char *text) {

@@ -22,6 +22,8 @@ void android_pick_files(void (*done)(void *userdata, const char *const *files, i
 
 // Calls the activity's method of that name, without arguments (pickDriver, useSystemDriver, restartApp). False: none.
 bool android_call(const char *method);
+// Battery temperature in tenths of a degree Celsius, or INT_MIN when unavailable.
+int android_battery_temperature(void);
 // done(result) on another thread when a driver package was picked (pickDriver) or the system's chosen again
 // (useSystemDriver): the package's name, "-" for the system's, "" when the file isn't a driver.
 void android_on_driver(void (*done)(const char *result));

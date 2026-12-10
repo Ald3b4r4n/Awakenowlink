@@ -7,6 +7,7 @@
 #endif
 #include <SDL3/SDL.h>
 #include <float.h>
+#include <limits.h>
 #include <math.h>
 #include <pthread.h>
 #include <atomic>
@@ -23,6 +24,10 @@
 #include "plastic.h"
 #include "notice.h"
 #include "mobile/touch_ui.h"
+#ifdef __ANDROID__
+#include <android/thermal.h>
+#include "../platform/android_storage.h"
+#endif
 #ifdef __APPLE__
 #include "imgui_impl_metal.h"
 #else
@@ -733,6 +738,11 @@ static void tab_display(void) {
         opt_toggle("Show advanced information", &g_settings.fps_advanced, false,
                    "Adds a frame time graph, CPU and GPU load, memory, the renderer's work, shader builds and the "
                    "current level. Mostly for testing and bug reports.");
+#ifdef __ANDROID__
+        if (!on) opt_disable_next(), opt_needs_next("Show FPS");
+        opt_toggle("Show temperature", &g_settings.fps_thermal, false,
+                   "Adds battery temperature and Android's thermal status to the FPS display.");
+#endif
         opt_child_end();
     }
 #ifdef __APPLE__
@@ -1356,7 +1366,7 @@ extern "C" void dpad_overlay_draw(ImVec2 display, ImFont *font, float scale);
 // The FPS counter then shows the same average as ImGui's io.Framerate (the last 60 frame times), sampled twice a
 // second instead of every frame.
 static int g_ov_cache = -1;
-static char g_ov_key[288];
+static char g_ov_key[368];
 static int g_ov_same;  // frames built in a row with g_ov_key
 static float g_fps_dt[60];
 static int g_fps_n, g_fps_i;
@@ -1998,7 +2008,27 @@ extern "C" const char *game_level_name(void);    // hle/widescreen.c
 extern "C" bool game_camera_zone_id(uint32_t *id);
 // Show FPS's counter (user 2026-11-12): the frame rate alone in the advanced overlay's box, its number bright and "fps"
 // dim beside it (it showed Dynamic's resolution under it too: that's the advanced overlay's now)
-static void fps_box(float scale) {
+#ifdef __ANDROID__
+static void fps_thermal_text(char *text, size_t size, double now) {
+    static int temperature = INT_MIN;
+    static double sample_at;
+    if (now >= sample_at) {
+        sample_at = now + 2.0;
+        temperature = android_battery_temperature();
+    }
+    static const char *const levels[] = {LN("Normal"), LN("Light"), LN("Moderate"), LN("Severe"),
+                                         LN("Critical"), LN("Emergency"), LN("Shutdown")};
+    int status = output_scale_android_thermal_status();
+    const char *level = L(status >= ATHERMAL_STATUS_NONE && status <= ATHERMAL_STATUS_SHUTDOWN
+                              ? levels[status] : LN("Unavailable"));
+    char battery[32];
+    if (temperature == INT_MIN) snprintf(battery, sizeof battery, "%s", L("Unavailable"));
+    else snprintf(battery, sizeof battery, "%.1f °C", temperature / 10.0);
+    snprintf(text, size, "%s %s · %s", L("Battery"), battery, level);
+}
+#endif
+
+static void fps_box(float scale, const char *thermal) {
     const float fk = 1.5f;  // (as the advanced overlay)
     scale *= fk;
     ImGui::SetNextWindowBgAlpha(0.62f);
@@ -2016,11 +2046,12 @@ static void fps_box(float scale) {
     dl->AddText(font, big, p, IM_COL32(255, 255, 255, 255), b);
     dl->AddText(font, small, ImVec2(p.x + nw + gap, p.y + big - small * 1.25f), IM_COL32(180, 178, 169, 255), "fps");
     ImGui::Dummy(ImVec2(nw + gap + font->CalcTextSizeA(small, FLT_MAX, 0, "fps").x, big));
+    if (*thermal) ImGui::TextUnformatted(thermal);
     ImGui::End();
     ImGui::PopStyleVar(2);
 }
 
-static void perf_overlay(float scale) {
+static void perf_overlay(float scale, const char *thermal) {
     // half as big again as the menus' scale at every size (user 2026-11-12: easier to read), as long as the box fits
     // the window's height
     const float fk = fmaxf(1.0f, fminf(1.5f, ImGui::GetIO().DisplaySize.y * 0.9f / (330 * scale)));
@@ -2063,7 +2094,7 @@ static void perf_overlay(float scale) {
         snprintf(head, sizeof head, L("%.0f game, %.1f / %.1f ms"), ph.fps, ph.work_ms, target);
     else snprintf(head, sizeof head, "%.1f / %.1f ms", ph.work_ms, target);
     struct Line { const char *label; char value[80]; ImU32 col; };
-    Line lines[8];
+    Line lines[9];
     int nl = 0;
     auto add = [&](const char *label, ImU32 col) -> char * {
         Line &l = lines[nl++];
@@ -2093,6 +2124,7 @@ static void perf_overlay(float scale) {
         else snprintf(v, 80, "%s", game_level_name());
     }
     if (ph.hold30) snprintf(add(L("Frame pacing"), c_warn), 80, "%s", L("Holding 30 fps"));
+    if (*thermal) snprintf(add(L("Thermal"), c_text), 80, "%s", thermal);
     // the system's name and version, short (user 2026-11-12): plat_system_info's up to its details - "macOS 15.4",
     // "Windows 11", "Android 15" (not the phone's model and kernel), "Debian GNU/Linux 12" - and a long Linux name
     // cut at 24 characters
@@ -2333,6 +2365,10 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     double now = SDL_GetTicksNS() / 1e9;
     io.DeltaTime = last > 0 && now > last ? (float)(now - last) : 1.0f / 60;
     last = now;
+    char thermal[80] = "";
+#ifdef __ANDROID__
+    if (g_settings.show_fps && g_settings.fps_thermal) fps_thermal_text(thermal, sizeof thermal, now);
+#endif
     if (g_ov_cache < 0) g_ov_cache = !getenv("LARECOMP_OVERLAY_CACHE") || atoi(getenv("LARECOMP_OVERLAY_CACHE")) != 0;
     char key[sizeof g_ov_key];
     key[0] = 0;
@@ -2350,8 +2386,8 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
             if (dpad) dpad_overlay_key(dk, sizeof dk);
             int rw = 0, rh = 0;  // (Dynamic: the render size shown with the frame rate)
             if (g_settings.show_fps && g_settings.dyn_res) output_scale_render_size(&rw, &rh);
-            if (!events) snprintf(key, sizeof key, "%.0fx%.0f fps %d %.0f %dx%d | %s | %s", tw, th, (int)g_settings.show_fps,
-                                  g_settings.show_fps ? g_fps_shown : 0.0, rw, rh, rk, dk);
+            if (!events) snprintf(key, sizeof key, "%.0fx%.0f fps %d %.0f %dx%d | %s | %s | %s", tw, th, (int)g_settings.show_fps,
+                                  g_settings.show_fps ? g_fps_shown : 0.0, rw, rh, thermal, rk, dk);
         }
         ImDrawData *dd = ImGui::GetDrawData();
         if (key[0] && g_ov_same >= 3 && !strcmp(key, g_ov_key) && dd && dd->Valid) {
@@ -2428,8 +2464,8 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
         float m = 16 * scale;
         ImGui::SetNextWindowPos(ImVec2(right ? io.DisplaySize.x - m : m, bottom ? io.DisplaySize.y - m : m), 0,
                                 ImVec2(right ? 1.0f : 0.0f, bottom ? 1.0f : 0.0f));
-        if (g_settings.fps_advanced) perf_overlay(scale);
-        else fps_box(scale);
+        if (g_settings.fps_advanced) perf_overlay(scale, thermal);
+        else fps_box(scale, thermal);
     }
 
     if (achievement) achievements_overlay_draw(io.DisplaySize, g_font_big ? g_font_big : ImGui::GetFont(), scale);

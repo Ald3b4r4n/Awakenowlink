@@ -260,6 +260,7 @@ static bool settings_apply(const char *key, const char *val) {
     else if (!strcmp(key, "notify_devices")) g_settings.notify_devices = atoi(val) != 0;
     else if (!strcmp(key, "discord_presence")) g_settings.discord_presence = atoi(val) != 0;
     else if (!strcmp(key, "fps_advanced")) g_settings.fps_advanced = atoi(val) != 0;
+    else if (!strcmp(key, "fps_thermal")) g_settings.fps_thermal = atoi(val) != 0;
     else if (!strcmp(key, "fps_corner")) {
         static const char *const corners[] = {"off", "top_left", "top_right", "bottom_left", "bottom_right"};
         for (int i = 1; i < N_FPS_CORNERS; i++)
@@ -614,6 +615,7 @@ static void write_settings(FILE *f) {
         c = g_settings.fps_corner;
         fprintf(f, "fps_corner = %s\n", corners[c > 0 && c < N_FPS_CORNERS ? c : FPS_TOP_LEFT]);
         fprintf(f, "fps_advanced = %d\n", g_settings.fps_advanced);
+        fprintf(f, "fps_thermal = %d\n", g_settings.fps_thermal);
     }
     fprintf(f, "skip_menu = %d\n", g_settings.skip_menu);
     fprintf(f, "notify_devices = %d\n", g_settings.notify_devices);
