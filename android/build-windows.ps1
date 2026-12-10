@@ -45,7 +45,10 @@ if (-not $env:LARECOMP_KEYSTORE) {
 & "$PSScriptRoot/gradlew.bat" -p $PSScriptRoot ':app:assembleRelease' --no-daemon --console=plain --max-workers=8
 if ($LASTEXITCODE) { throw 'Gradle failed. Build output has been kept for diagnosis.' }
 
-$apk = Join-Path $out "Awakenowlink-$Version-arm64.apk"
+$art = $env:AWAKENOWLINK_ART_DIR
+$edition = if ((Test-Path -LiteralPath (Join-Path $art 'icon.png')) -or
+                (Test-Path -LiteralPath (Join-Path $art 'wallpaper.png'))) { '-personal' } else { '' }
+$apk = Join-Path $out "Awakenowlink-$Version$edition-arm64.apk"
 $builtApk = Join-Path $PSScriptRoot 'app/build/outputs/apk/release/app-release.apk'
 $signer = Get-ChildItem -Path (Join-Path $env:ANDROID_HOME 'build-tools/*/apksigner.bat') -File |
     Sort-Object { [version] $_.Directory.Name } | Select-Object -Last 1

@@ -135,7 +135,9 @@ val prepareLasRecomp by tasks.registering {
                     <foreground>
                         <inset android:drawable="@drawable/awakenowlink_portrait" android:inset="22%"/>
                     </foreground>
-                    <monochrome android:drawable="@drawable/awakenowlink_mark"/>
+                    <monochrome>
+                        <inset android:drawable="@drawable/awakenowlink_portrait" android:inset="22%"/>
+                    </monochrome>
                 </adaptive-icon>
             """.trimIndent())
         } else {
