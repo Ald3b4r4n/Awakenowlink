@@ -1,23 +1,59 @@
 # Awakenowlink
 
-Awakenowlink is an Android ARM64 launcher and native runtime for the Switch release of Link's Awakening. It is developed by [Antonio Rafael (Ald3b4r4n)](https://github.com/Ald3b4r4n).
+Launcher Android ARM64 para executar nativamente *The Legend of Zelda: Link’s Awakening* de Nintendo Switch. O APK inclui o launcher e o runtime. Para jogar, use os arquivos extraídos da sua própria cópia do jogo.
 
-## Install
+[**Baixar o APK mais recente**](https://github.com/Ald3b4r4n/Awakenowlink/releases/latest)
 
-1. Install the ARM64 APK from [GitHub Releases](https://github.com/Ald3b4r4n/Awakenowlink/releases/latest).
-2. Copy your own extracted **exefs** and **romfs** folders to your phone and select their parent in the launcher.
-3. Let the app compile the game on the device. The APK contains the launcher and runtime.
+## Instalação no Android
 
-Android 11 or later and a Vulkan 1.3 driver are required. The launcher checks for stable updates on startup. You can also select **Check for updates** in the launcher and confirm installation in Android.
+**Requisitos:** Android 11 ou superior, aparelho ARM64 com driver Vulkan 1.3 e espaço livre para copiar os arquivos e compilar o jogo. O launcher aceita as versões **1.0.0**, **1.0.1** e **1.1.0** do jogo.
 
-## Video and cheats
+### 1. Baixe e instale o APK
 
-The launcher exposes dynamic resolution, the frame rate target, bilinear scaling, FSR 1 EASU, full FSR 1 and SMAA. Load a save and open **Cheats** in the in-game menu to edit hearts, rupees and inventory, enable unlimited ammo or use the movement cheats. Instant sword charge targets game version 1.0.0. Double jump uses ZL after a normal jump. Moon jump rises while ZL is held.
+Abra a [versão mais recente no GitHub](https://github.com/Ald3b4r4n/Awakenowlink/releases/latest). Em **Assets**, baixe o arquivo `Awakenowlink-<versão>-arm64.apk` e abra-o no celular. Se o Android pedir, permita a instalação pela fonte que abriu o APK, como o navegador ou o gerenciador de arquivos, e confirme.
 
-## Build and release
+### 2. Copie os arquivos do jogo
 
-See [the Android build guide](docs/android.md). The Windows build script puts its release APK in **dist** and cleans the intermediates. Local artwork overrides are passed through **AWAKENOWLINK_ART_DIR**. A build with local artwork ends in **-personal-arm64.apk**. Public builds use the [original artwork](android/artwork).
+No celular, crie uma pasta chamada **Awakenowlink**, por exemplo dentro de **Documentos**. Copie para ela as pastas extraídas `exefs` e `romfs`, com todo o conteúdo de ambas e da mesma versão do jogo. O launcher usa as duas pastas já extraídas.
 
-Pushing a tag in the form **vMAJOR.MINOR.PATCH** builds, verifies and publishes a signed APK. Release signing credentials live in GitHub repository secrets. Preserve the signing certificate across releases so Android can update the existing installation.
+```text
+Documentos/
+└── Awakenowlink/
+    ├── exefs/
+    └── romfs/
+```
 
-See [credits](CREDITS.md), [license](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.txt).
+### 3. Selecione a pasta e prepare o jogo
+
+1. Abra o Awakenowlink. Se a tela **Sistema** (*System*) ainda não estiver aberta, toque em **Preparar arquivos** (*Set up game files*) na tela inicial.
+2. Toque em **Pasta dos arquivos do jogo** (*Game files folder*).
+3. Abra a pasta **Awakenowlink**, onde aparecem juntas `exefs` e `romfs`, e toque em **Usar esta pasta** (*Use this folder*). Confirme o acesso se o Android pedir.
+4. De volta ao launcher, toque em **Preparar arquivos do jogo** (*Set up game files*). Aguarde o app copiar e verificar os arquivos e compilar o jogo no aparelho. A preparação inicial pode levar alguns minutos.
+5. Quando terminar, volte à tela inicial e toque em **Jogar** (*Play*). Você pode usar os controles de toque ou um controle conectado ao celular.
+
+### Se a preparação falhar
+
+- **O seletor não libera a pasta.** Abra a subpasta **Awakenowlink** até ver as duas pastas lado a lado. Se o Android bloquear o local, mova a pasta **Awakenowlink** para **Documentos** e selecione-a novamente.
+- **Arquivos incompletos.** Confira se o conteúdo de `exefs` e `romfs` veio da mesma versão do jogo e se a cópia para o celular terminou. Corrija a pasta de origem no celular e rode **Preparar arquivos do jogo** de novo.
+- **Aparece 3835 de 3836 arquivos na versão 1.0.0.** Atualize para a versão 0.2.2 do Awakenowlink ou superior. Ela tenta recuperar o arquivo ausente se a cópia importada ainda tiver `exefs/build_info.txt` válido. Se o erro persistir, copie o `build_info.txt` da RomFS da sua extração original para a pasta `romfs` no celular e repita a preparação.
+
+## Atualizações
+
+O launcher procura novas versões estáveis ao abrir. Para verificar manualmente, abra **Check for updates** no launcher. Quando houver uma atualização, confirme a instalação no Android. Você também pode baixar o APK público mais recente pelo GitHub e instalá-lo por cima da versão anterior para manter os saves e as configurações.
+
+## Vídeo e trapaças
+
+- **Vídeo.** Ajuste a resolução dinâmica, a meta de FPS, o filtro bilinear, o FSR 1 EASU, o FSR 1 completo e o antisserrilhamento SMAA.
+- **Trapaças.** Carregue um save e abra **Trapaças** (*Cheats*) no menu dentro do jogo. O painel oferece vida infinita, ajuste de rupees, busca e adição de itens, munição ilimitada e carregamento instantâneo da espada na versão 1.0.0 do jogo. Com o pulo duplo ativado, pressione **ZL** após um pulo normal. Com o *Moon Jump* ativado, segure **ZL** para subir.
+
+## Compilação e publicação
+
+Consulte o [guia de compilação para Android](docs/android.md). No Windows, o script gera o APK assinado em `dist/` e limpa os arquivos intermediários. A variável `AWAKENOWLINK_ART_DIR` permite usar arte local em um APK com sufixo `-personal-arm64.apk`. Os APKs públicos usam a [arte original do projeto](android/artwork).
+
+O envio de uma tag no formato `vMAJOR.MINOR.PATCH` aciona a compilação, a verificação e a publicação do APK assinado. As credenciais ficam nos segredos do repositório. As atualizações precisam manter o mesmo certificado de assinatura.
+
+## Créditos e licença
+
+Desenvolvimento do Awakenowlink por [Antonio Rafael (Ald3b4r4n)](https://github.com/Ald3b4r4n).
+
+Veja os [créditos completos](CREDITS.md), a [licença](LICENSE) e os [avisos de terceiros](THIRD-PARTY-NOTICES.txt).
