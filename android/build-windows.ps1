@@ -18,7 +18,6 @@ if (-not (Test-Path "$PSScriptRoot/deps/out/lib/libSDL3.so")) {
 }
 
 $work = Join-Path $repo '.local-build'
-if (-not $env:AWAKENOWLINK_ART_DIR) { $env:AWAKENOWLINK_ART_DIR = Join-Path $work 'art' }
 $out = Join-Path $repo 'dist'
 $env:GRADLE_USER_HOME = Join-Path $work 'gradle'
 $env:ANDROID_USER_HOME = Join-Path $work 'android-home'
@@ -46,8 +45,8 @@ if (-not $env:LARECOMP_KEYSTORE) {
 if ($LASTEXITCODE) { throw 'Gradle failed. Build output has been kept for diagnosis.' }
 
 $art = $env:AWAKENOWLINK_ART_DIR
-$edition = if ((Test-Path -LiteralPath (Join-Path $art 'icon.png')) -or
-                (Test-Path -LiteralPath (Join-Path $art 'wallpaper.png'))) { '-personal' } else { '' }
+$edition = if ($art -and ((Test-Path -LiteralPath (Join-Path $art 'icon.png')) -or
+                         (Test-Path -LiteralPath (Join-Path $art 'wallpaper.png')))) { '-personal' } else { '' }
 $apk = Join-Path $out "Awakenowlink-$Version$edition-arm64.apk"
 $builtApk = Join-Path $PSScriptRoot 'app/build/outputs/apk/release/app-release.apk'
 $signer = Get-ChildItem -Path (Join-Path $env:ANDROID_HOME 'build-tools/*/apksigner.bat') -File |

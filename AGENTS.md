@@ -43,6 +43,9 @@
   base branch first: the change you have in mind may already be there. Releases are tagged `v<major>.<minor>.<patch>`
   (`v0.6.0` is Beta 6).
 
+- **Awakenowlink Android releases.** Generate one APK per release, using the public artwork. Use the Windows Gradle build
+  on drive D: and keep its post-build cleanup. Generate a personalized APK only when explicitly requested.
+
 - **Fix the cause, not the symptom.**
   - Before changing code, find why it happens: the faulting instruction, the value that went wrong and who wrote
     it, and the NVN / Metal / Vulkan rule the host gets wrong. Fix that place.
