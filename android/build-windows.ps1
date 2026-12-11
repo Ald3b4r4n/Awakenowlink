@@ -69,3 +69,12 @@ foreach ($relative in @('android\app\build', 'android\app\.cxx', 'android\build'
 }
 
 Get-FileHash -Algorithm SHA256 -LiteralPath $apk
+
+# Only rotate artifacts after the new APK is signed and copied to dist.
+$dist = Get-Item -LiteralPath $out
+if ($dist.FullName -ine $out -or ($dist.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw "Unexpected APK cleanup path: $($dist.FullName)"
+}
+Get-ChildItem -LiteralPath $dist.FullName -File -Filter 'Awakenowlink-*-arm64.apk' |
+    Where-Object { $_.FullName -ine $apk -and $_.Name -match '^Awakenowlink-[0-9A-Za-z][0-9A-Za-z.-]*-arm64\.apk$' } |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName }

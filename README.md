@@ -48,7 +48,7 @@ O launcher procura novas versões estáveis ao abrir. Para verificar manualmente
 
 ## Compilação e publicação
 
-No Windows, o script gera um APK assinado com a arte pública em `dist/` e limpa os arquivos intermediários. Para uma compilação personalizada, aponte explicitamente `AWAKENOWLINK_ART_DIR` para a pasta de arte local. Esse APK recebe o sufixo `-personal-arm64.apk`. Consulte o [guia de compilação para Android](docs/android.md) e a [arte original do projeto](android/artwork).
+No Windows, o script gera um APK assinado com a arte pública em `dist/`. Após concluir a compilação, ele limpa os arquivos intermediários e mantém somente o APK recém-gerado na pasta. Para uma compilação personalizada, aponte explicitamente `AWAKENOWLINK_ART_DIR` para a pasta de arte local. Esse APK recebe o sufixo `-personal-arm64.apk`. Consulte o [guia de compilação para Android](docs/android.md) e a [arte original do projeto](android/artwork).
 
 O envio de uma tag no formato `vMAJOR.MINOR.PATCH` aciona a compilação, a verificação e a publicação do APK assinado. As credenciais ficam nos segredos do repositório. As atualizações precisam manter o mesmo certificado de assinatura.
 
