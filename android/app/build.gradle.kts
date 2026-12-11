@@ -12,6 +12,7 @@ val customWallpaper = artwork?.resolve("wallpaper.png")?.takeIf { it.isFile }
 val customIcon = artwork?.resolve("icon.png")?.takeIf { it.isFile }
 val wallpaper = customWallpaper ?: repo.resolve("android/artwork/wallpaper.png")
 val appIcon = customIcon ?: repo.resolve("android/artwork/icon.png")
+val coastalIconBackground = repo.resolve("android/artwork/icon-background.png").takeIf { customIcon == null }
 
 android {
     namespace = "com.awakenowlink"
@@ -116,6 +117,7 @@ val prepareLasRecomp by tasks.registering {
     // release package (#868)
     val notices = repo.resolve("THIRD-PARTY-NOTICES.txt")
     inputs.files(res.values, libs, notices, wallpaper, appIcon)
+    coastalIconBackground?.let { inputs.file(it) }
     inputs.property("personalIcon", customIcon != null)
     outputs.dir(gen)
     doLast {
@@ -126,7 +128,14 @@ val prepareLasRecomp by tasks.registering {
         wallpaper.copyTo(out.resolve("assets/res/launcher-wallpaper.png"), overwrite = true)
         appIcon.copyTo(out.resolve("assets/res/icon.png"), overwrite = true)
         appIcon.copyTo(out.resolve("res/drawable-nodpi/awakenowlink_icon.png"), overwrite = true)
-        val backing = if (customIcon != null) "@drawable/awakenowlink_personal_backplate" else "@color/awakenowlink_icon_background"
+        val coastalDrawable = out.resolve("res/drawable-nodpi/awakenowlink_coastal_backplate.png")
+        val backing = if (coastalIconBackground != null) {
+            coastalIconBackground.copyTo(coastalDrawable, overwrite = true)
+            "@drawable/awakenowlink_coastal_backplate"
+        } else {
+            coastalDrawable.delete()
+            "@drawable/awakenowlink_personal_backplate"
+        }
         val backingResource = out.resolve("res/values/awakenowlink_icon_backing.xml")
         backingResource.parentFile.mkdirs()
         backingResource.writeText("""
