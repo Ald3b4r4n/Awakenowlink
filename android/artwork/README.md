@@ -15,3 +15,7 @@ The public background layer was generated with ChatGPT ImageGen and sits behind 
 ### Foreground
 
 Use case: logo-brand. Generate a unique, instantly readable Android adaptive app icon foreground for Awakenowlink, matching a joyful handmade coastal island diorama. On a genuinely transparent square canvas, construct one compact toy-like 3D miniature consisting of a tiny cream stone lighthouse with a copper-orange cone roof and big amber window, standing on an oval grassy sandstone island base edged by one curved turquoise wave. Add just one small soft round leaf-green shrub for balance. Warm sunny highlights, rounded chunky friendly materials, minimal number of shapes, strong clear silhouette. Nearly straight-on three-quarter view, centered, occupy about 76–82% both dimensions with transparent breathing room around the silhouette, readable at 48px and designed for a dark teal adaptive icon backing. No shadows outside the silhouette. No characters or character equipment, no writing, no monogram, no crest, no game logo, no existing game landmark, no watermark.
+
+## Launcher wordmark
+
+The transparent gold wordmark was generated with ChatGPT ImageGen from the provided launcher design. It is packaged separately so the title stays sharp across screen sizes.

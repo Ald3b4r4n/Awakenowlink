@@ -51,22 +51,44 @@ inline void coast(ImDrawList *dl, ImVec2 size, ImVec2 crop) {
     // SDL's monotonic clock keeps moving even when input is idle.
     double seconds = SDL_GetTicksNS() * 1e-9;
     float t = (float)fmod(seconds, 3600.);
-    // Wind-driven ripples break the sunset reflection into travelling crests.
-    for (int i=0; i<76; ++i) {
-        float phase = t*(1.45f+.17f*(i%5)) + i*2.39f;
-        float y = 230 + (i*113 % 413) + 5*sinf(phase);
-        float x = 1220 + (i*139 % 460) + 21*cosf(.8f*phase);
-        float glow = .5f + .5f*sinf(phase);
-        float len = (12+i%26)*(.45f+glow);
-        bool sun = fabsf(x-1425) < 60 + .14f*(y-220);
-        ImU32 tint = sun ? IM_COL32(255,225,150,(int)(186*glow)) : IM_COL32(145,234,248,(int)(106*glow));
-        ImVec2 wave[9];
-        for (int n=0; n<9; ++n) {
-            float u = (n-4)*.25f;
-            wave[n] = point(x+len*u,y+2.8f*sinf(4*u-phase));
+    // Sample a wind-driven surface in perspective. Only the sun path catches
+    // warm specular highlights. The rest reflects blue sky and dark troughs.
+    auto sat = [](float v) { return fmaxf(0, fminf(1, v)); };
+    auto grid = [&](int cols, int rows, auto sample) {
+        dl->PrimReserve(cols*rows*6, (cols+1)*(rows+1));
+        const unsigned base = dl->_VtxCurrentIdx;
+        const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
+        for (int j=0; j<=rows; ++j) {
+            for (int i=0; i<=cols; ++i) {
+                ImVec2 pos;
+                ImU32 color = sample(float(i)/cols, float(j)/rows, pos);
+                dl->PrimWriteVtx(pos, uv, color);
+                if (!i || !j) continue;
+                unsigned b = base + j*(cols+1) + i, a = b-cols-2;
+                dl->PrimWriteIdx(a); dl->PrimWriteIdx(a+1); dl->PrimWriteIdx(b);
+                dl->PrimWriteIdx(a); dl->PrimWriteIdx(b); dl->PrimWriteIdx(b-1);
+            }
         }
-        dl->AddPolyline(wave,9,tint,0,k*(1.4f+glow*1.9f));
-    }
+    };
+    grid(86, 124, [&](float u, float v, ImVec2 &pos) {
+        float x=1130+542*u, y=177+v*(214+v*318);
+        pos=point(x,y);
+        float shore = 1130+76*sat((y-380)/230);
+        float mask = sat((x-shore)/56)*sat((y-177)/25)*sat((709-y)/82);
+        mask *= 1-sat((222-y)/16)*sat((1350-x)/40);
+        float z=v*535;
+        float swell=sinf(.024f*x+.061f*z-1.36f*t);
+        float slope=.47f*sinf(.043f*x+.33f*z-2.15f*t+1.5f*swell)
+                   +.33f*sinf(.071f*x-.48f*z+2.96f*t)
+                   +.20f*sinf(.129f*x+.51f*z+1.87f*t);
+        float dx=(x-1423+18*swell)/(53+v*75);
+        float glint=sat(1-dx*dx)*sat((slope-.31f)*1.8f)*(1-.82f*v);
+        glint *= glint;
+        float sky=sat(slope*.7f+.3f);
+        float alpha=mask*(.25f*fabsf(slope)+.72f*glint);
+        return IM_COL32((int)(16+79*sky+159*glint), (int)(60+116*sky+51*glint),
+                        (int)(83+115*sky-43*glint), (int)(255*alpha));
+    });
     for (int i=0; i<3; ++i) {
         float x = 946 + (float)fmod(seconds*(20+i*5)+278*i, 838.);
         float y = 120 + i*12;
@@ -92,30 +114,30 @@ inline void coast(ImDrawList *dl, ImVec2 size, ImVec2 crop) {
                                  IM_COL32(92,144,79,200),angle,12);
         }
     }
-    // A rotating lantern projects a tapered shaft through the sea mist.
-    float spin = (float)fmod(seconds * 1.35, 6.283185307);
-    float reach = cosf(spin);
-    float pulse = .5f + .5f*sinf(spin);
+    // Project the rotating lantern through haze. A smooth radial falloff
+    // avoids hard triangle edges and a bright seam across the tower.
+    float spin = (float)fmod(seconds * .93, 6.283185307);
+    float reach = cosf(spin), facing = sinf(spin);
+    float pulse = .5f + .5f*facing;
     ImVec2 lamp=point(857,205);
-    if (fabsf(reach) > .05f) {
-        float farX = 857 + 900*reach;
-        float farY = 205 + 145*sinf(spin);
-        for (int band=1; band<=9; ++band) {
-            float spread = band * 9.f * fabsf(reach);
-            int first = dl->VtxBuffer.Size;
-            dl->AddTriangleFilled(lamp,point(farX,farY-copysignf(spread,reach)),
-                                  point(farX,farY+copysignf(spread,reach)),IM_COL32(255,228,144,24));
-            for (int n=first;n<dl->VtxBuffer.Size;++n) {
-                auto &v=dl->VtxBuffer[n];
-                float fade=1-.85f*fminf(1,fabsf(v.pos.x-lamp.x)/(900*k));
-                int alpha=(int)((v.col >> IM_COL32_A_SHIFT)*fade*fabsf(reach));
-                v.col=(v.col & ~IM_COL32_A_MASK) | ((ImU32)alpha << IM_COL32_A_SHIFT);
-            }
-        }
+    if (fabsf(reach) > .025f) {
+        grid(28, 22, [&](float u, float v, ImVec2 &pos) {
+            float side=2*v-1, spread=13+u*112;
+            pos=point(857+1000*u*reach,205+u*124*facing+side*spread);
+            float core=1-side*side;
+            float haze=core*core*(.36f+.64f*core*core);
+            float energy=haze*fabsf(reach)*(1-u)*(1-u)*(.43f+.21f*pulse);
+            return IM_COL32(255,226,157,(int)(255*energy));
+        });
     }
-    for (int i=10;i>0;--i)
-        dl->AddCircleFilled(lamp,(6+i*10)*k*(.62f+.5f*pulse),IM_COL32(255,188,54,(int)(3+22*pulse)),40);
-    dl->AddCircleFilled(lamp, (8+3*pulse)*k, IM_COL32(255,253,205,(int)(90+150*pulse)),24);
+    float flash=pulse*pulse*pulse*pulse;
+    for (int i=20;i>0;--i) {
+        float r=i*.05f;
+        float intensity=(1-r)*(.5f+flash+.025f*sinf(7*t));
+        dl->AddCircleFilled(lamp,(11+r*(64+59*flash))*k,
+                            IM_COL32(255,182,56,(int)(intensity*21)),48);
+    }
+    dl->AddCircleFilled(lamp,(8+6*flash)*k,IM_COL32(255,252,215,(int)(125+128*flash)),32);
 }
 
 inline void artwork(ImDrawList *dl, ImTextureID image, int width, int height, ImVec2 size, bool contain) {
@@ -130,7 +152,16 @@ inline void artwork(ImDrawList *dl, ImTextureID image, int width, int height, Im
     if (!contain) coast(dl, size, crop);
 }
 
-inline void heading(ImFont *font, ImVec2 at, float s, float width) {
+inline void heading(ImFont *font, ImVec2 at, float s, float width, ImTextureID logo, float aspect) {
+    if (logo) {
+        float w = fminf(442*s, width), h = w/aspect;
+        float x = fmaxf(18*s, at.x + (325*s-w)*.5f), y = 150*s-h*.5f;
+        ImDrawList *dl = ImGui::GetWindowDrawList();
+        dl->AddImage(logo, ImVec2(x+2*s,y+4*s), ImVec2(x+w+2*s,y+h+4*s),
+                     ImVec2(0,0), ImVec2(1,1), IM_COL32(0,15,12,170));
+        dl->AddImage(logo, ImVec2(x,y), ImVec2(x+w,y+h));
+        return;
+    }
     ImDrawList *dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled(ImVec2(at.x, at.y), ImVec2(at.x + 44 * s, at.y + 4 * s), mint, 2 * s);
     text(dl, font, 80 * s, ImVec2(at.x, at.y + 18 * s), IM_COL32(255, 229, 154, 255), "Awakenowlink", width);
@@ -152,6 +183,29 @@ inline bool action(const char *id, const char *label, ImFont *font, ImVec2 at, f
         dl->AddTriangleFilled(a, ImVec2(a.x+16*s,a.y+10*s), ImVec2(a.x,a.y+20*s), IM_COL32(13,54,42,255));
     }
     dl->AddRect(at, end, hot && enabled ? ink : edge, 16 * s, 0, 2*s);
+    if (!strcmp(id, "##play_main")) {
+        dl->AddRect(ImVec2(at.x+4*s,at.y+4*s), ImVec2(end.x-4*s,end.y-4*s),
+                    IM_COL32(185,130,52,205), 12*s, 0, 1.5f*s);
+        for (int side=0; side<2; ++side) {
+            float x = side ? end.x : at.x;
+            float y=at.y+25*s, r=11*s;
+            dl->AddQuadFilled(ImVec2(x-r,y),ImVec2(x,y-r),ImVec2(x+r,y),ImVec2(x,y+r),edge);
+            dl->AddQuadFilled(ImVec2(x-r*.6f,y),ImVec2(x,y-r*.6f),ImVec2(x+r*.6f,y),ImVec2(x,y+r*.6f),fill);
+            dl->AddCircleFilled(ImVec2(x,y),2*s,edge);
+        }
+    } else if (!strcmp(id, "##settings_main")) {
+        ImVec2 c(at.x+26*s,at.y+25*s);
+        dl->AddCircle(c,7*s,edge,24,4*s);
+        for (int i=0;i<8;i++) {
+            float x=cosf(i*.785398f)*s, y=sinf(i*.785398f)*s;
+            dl->AddLine(ImVec2(c.x+7*x,c.y+7*y),ImVec2(c.x+12*x,c.y+12*y),edge,4*s);
+        }
+    } else if (!strcmp(id, "##about_main")) {
+        ImVec2 c(at.x+26*s,at.y+25*s);
+        dl->AddCircle(c,10*s,edge,24,2*s);
+        dl->AddCircleFilled(ImVec2(c.x,c.y-4*s),1.6f*s,edge);
+        dl->AddLine(c,ImVec2(c.x,c.y+6*s),edge,2.5f*s);
+    }
     ImU32 color = !enabled ? muted : primary ? IM_COL32(9, 34, 30, 255) : ink;
     text(dl, font, 27 * s, ImVec2(at.x + 46 * s, at.y + 8 * s), color, label, width - 62 * s);
     ImGui::EndDisabled();
