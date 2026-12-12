@@ -44,6 +44,54 @@ inline ImVec2 artwork_fit_origin(int width, int height, ImVec2 size) {
     return ImVec2((size.x - width * scale) * 0.5f, (size.y - height * scale) * 0.5f);
 }
 
+// Positions are in the public wallpaper's original 1672 x 941 canvas.
+inline void coast(ImDrawList *dl, ImVec2 size, ImVec2 crop) {
+    float k = size.x / (1672.f * (1 - 2 * crop.x));
+    auto point = [&](float x, float y) { return ImVec2((x - 1672*crop.x)*k, (y - 941*crop.y)*k); };
+    float t = (float)ImGui::GetTime();
+    // Different wavelengths break up the reflected sunlight as the swells pass.
+    for (int i = 0; i < 112; ++i) {
+        float phase = t * (1.1f + .11f*(i%7)) + i*2.4f;
+        float y = 224 + (i*97 % 470) + 2*sinf(phase);
+        float x = 1190 + (i*137 % 468) + 8*cosf(phase*.65f);
+        float glow = .5f + .5f*sinf(phase);
+        float len = (4 + i%17) * (.5f+glow);
+        bool sun = fabsf(x-1425) < 84 + .13f*(y-224);
+        ImU32 tint = sun ? IM_COL32(255,221,143,(int)(110*glow)) : IM_COL32(169,239,240,(int)(48*glow));
+        dl->AddLine(point(x-len,y),point(x+len,y+.8f*sinf(phase)),tint,k*(1+i%3*.55f));
+    }
+    // Soft cloud banks drift behind the distant islands, clear of the lantern.
+    for (int i=0; i<3; ++i) {
+        float x = 983 + fmodf(t*(3+i)+237*i, 800.f);
+        float y = 111 + i*17;
+        for (int j=-4; j<=4; ++j) {
+            float r = 13 + 6*cosf(j*1.6f+i);
+            for (int layer=0; layer<4; ++layer)
+                dl->AddEllipseFilled(point(x+14*j,y+3*sinf(j*2.f)),ImVec2((r+layer*3)*k,(r*.41f+layer*1.5f)*k),
+                                     IM_COL32(255,225,199,10),0,16);
+        }
+    }
+    // Small separate leaf clusters pivot around their stems.
+    const float stems[][2] = {{572,340},{606,300},{703,322},{668,359},{1017,346},{1090,316},
+                              {1125,363},{1067,371},{585,467},{724,514},{980,480},{1081,534}};
+    for (auto &stem : stems) {
+        float x=stem[0], y=stem[1];
+        float wind=.22f*sinf(t*1.8f-x*.014f)+.09f*sinf(t*3.3f+y);
+        for (int j=-1; j<=1; ++j) {
+            float angle=wind+j*.87f;
+            float len=7.f+j;
+            auto leaf=point(x+len*sinf(angle),y-len*cosf(angle));
+            dl->AddEllipseFilled(leaf, ImVec2(4*k,len*k), j==1 ? IM_COL32(193,196,82,178) :
+                                 IM_COL32(92,144,79,200),angle,12);
+        }
+    }
+    float pulse=.5f+.38f*sinf(t*1.68f)+.12f*sinf(t*3.7f);
+    ImVec2 lamp=point(857,205);
+    for (int i=10;i>0;--i)
+        dl->AddCircleFilled(lamp,(6+i*6)*k*(.85f+.22f*pulse),IM_COL32(255,188,54,(int)(4+12*pulse)),40);
+    dl->AddCircleFilled(lamp, (8+3*pulse)*k, IM_COL32(255,253,205,(int)(90+150*pulse)),24);
+}
+
 inline void artwork(ImDrawList *dl, ImTextureID image, int width, int height, ImVec2 size, bool contain) {
     ImVec2 crop = artwork_crop(width, height, size);
     dl->AddImage(image, ImVec2(0, 0), size, crop, ImVec2(1 - crop.x, 1 - crop.y),
@@ -52,6 +100,7 @@ inline void artwork(ImDrawList *dl, ImTextureID image, int width, int height, Im
         ImVec2 at = artwork_fit_origin(width, height, size);
         dl->AddImage(image, at, ImVec2(size.x - at.x, size.y - at.y));
     }
+    if (!contain && width == 1672 && height == 941) coast(dl, size, crop);
     artwork_shade(dl, size);
 }
 
@@ -83,29 +132,44 @@ inline bool action(const char *id, const char *label, ImFont *font, ImVec2 at, f
     return pressed;
 }
 
-inline void video_card(ImDrawList *dl, ImFont *font, ImVec2 at, float s, float width, const char *title) {
-    ImVec2 end(at.x + width, at.y + 326 * s);
-    dl->AddRectFilled(at, end, IM_COL32(9, 47, 39, 229), 23 * s);
-    dl->AddRect(at, end, edge, 23 * s, 0, s);
-    text(dl, font, 35 * s, ImVec2(at.x + 24 * s, at.y + 15 * s), ink, title, width - 48 * s);
-}
-
-inline bool video_row(const char *id, const char *label, const char *value, ImFont *font, ImVec2 at, float s,
-                      float width, bool enabled = true) {
-    ImGui::SetCursorScreenPos(at);
-    ImGui::BeginDisabled(!enabled);
-    bool pressed = ImGui::InvisibleButton(id, ImVec2(width, 51 * s), ImGuiButtonFlags_EnableNav);
-    bool hot = ImGui::IsItemHovered() || ImGui::IsItemFocused();
-    ImDrawList *dl = ImGui::GetWindowDrawList();
-    ImVec2 end(at.x + width, at.y + 51 * s);
-    dl->AddRectFilled(at, end, hot && enabled ? IM_COL32(32, 70, 58, 255) : IM_COL32(21, 49, 44, 255), 9 * s);
-    text(dl, font, 24 * s, ImVec2(at.x + 13 * s, at.y + 10 * s), enabled ? ink : muted, label, width * 0.59f - 18 * s);
-    float vx = at.x + width * 0.62f;
-    text(dl, font, 24 * s, ImVec2(vx, at.y + 10 * s), enabled ? mint : muted, value, end.x - vx - 30 * s);
-    float x = end.x - 15 * s, y = at.y + 25 * s;
-    dl->AddLine(ImVec2(x - 4 * s, y - 5 * s), ImVec2(x + s, y), muted, 1.5f * s);
-    dl->AddLine(ImVec2(x + s, y), ImVec2(x - 4 * s, y + 5 * s), muted, 1.5f * s);
-    ImGui::EndDisabled();
-    return pressed;
+inline void about(ImVec2 size, float scale, ImFont *title, ImFont *body, const char *close_label) {
+    if (!ImGui::IsPopupOpen("##about_app")) return;
+    float s = fminf(scale, fminf(size.x/800, size.y/520));
+    ImGui::SetNextWindowPos(ImVec2(size.x*.5f,size.y*.5f),ImGuiCond_Always,ImVec2(.5f,.5f));
+    ImGui::SetNextWindowSize(ImVec2(718*s,448*s));
+    ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg,IM_COL32(2,16,20,161));
+    if (ImGui::BeginPopupModal("##about_app",nullptr,ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                               ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings)) {
+        ImDrawList *dl=ImGui::GetWindowDrawList();
+        ImVec2 origin=ImGui::GetWindowPos();
+        auto p=[&](float x,float y){return ImVec2(origin.x+x*s,origin.y+y*s);};
+        dl->AddRectFilled(p(6,6),p(712,442),IM_COL32(7,38,36,255),28*s);
+        dl->AddRect(p(7,7),p(711,441),edge,27*s,0,2*s);
+        dl->AddRect(p(13,13),p(705,435),IM_COL32(225,196,119,68),22*s);
+        dl->AddCircleFilled(p(93,95),46*s,IM_COL32(20,76,63,255),48);
+        dl->AddCircle(p(93,95),46*s,edge,48,2*s);
+        text(dl,title,39*s,p(68,70),ink,"AR",53*s);
+        text(dl,body,19*s,p(163,42),mint,"AWAKENOWLINK   /   ANDROID",470*s);
+        text(dl,title,48*s,p(161,64),IM_COL32(255,227,158,255),"Antônio Rafael",500*s);
+        text(dl,body,24*s,p(163,121),ink,"Software developer",480*s);
+        dl->AddLine(p(49,171),p(669,171),IM_COL32(215,184,113,112),s);
+        auto line=[&](float y,const char *label,const char *detail){
+            dl->AddCircleFilled(p(55,y+15),3*s,edge);
+            text(dl,body,24*s,p(72,y),ink,label,146*s);
+            text(dl,body,23*s,p(233,y),IM_COL32(185,218,204,255),detail,429*s);
+        };
+        line(196,"Android","Mobile apps with Kotlin and Flutter");
+        line(243,"Desktop","Software in C#, Python and C++");
+        line(290,"Web","Websites and web applications");
+        if (action("##site","Portfolio",body,p(48,355),s,226*s,true))
+            SDL_OpenURL("https://www.antoniorafael.com.br/");
+        if (action("##github","GitHub",body,p(288,355),s,186*s,false))
+            SDL_OpenURL("https://github.com/Ald3b4r4n");
+        if (action("##return",close_label,body,p(488,355),s,181*s,false) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleColor();
 }
 }  // namespace awakenowlink
