@@ -26,8 +26,8 @@ android {
         minSdk = 30
         targetSdk = 36
         // (release.yml and nightly.yml set the build's version and a code that grows)
-        versionCode = System.getenv("LARECOMP_VERSION_CODE")?.toInt() ?: 2007
-        versionName = System.getenv("LARECOMP_VERSION_NAME") ?: "0.2.7"
+        versionCode = System.getenv("LARECOMP_VERSION_CODE")?.toInt() ?: 2008
+        versionName = System.getenv("LARECOMP_VERSION_NAME") ?: "0.2.8"
         buildConfigField("boolean", "PERSONAL_WALLPAPER", (customWallpaper != null).toString())
         ndk {
             abiFilters += "arm64-v8a"
