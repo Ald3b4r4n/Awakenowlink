@@ -42,6 +42,10 @@ static bool g_hash_on;
 static int g_hash[5];
 
 static bool hash_wanted(void) {
+#ifdef __ANDROID__
+    // Android offers the timer only. Race IDs belong to the desktop seed picker.
+    return false;
+#else
     if (g_start_screen || game_in_play() || renderer_present_count() < 30) return false;  // (the title / file select)
     const char *dir = rando_seed_dir();
     if (!dir) return false;
@@ -52,6 +56,7 @@ static bool hash_wanted(void) {
         if (g_hash_on) seed_hash(id, g_hash);
     }
     return g_hash_on;
+#endif
 }
 
 extern "C" bool race_overlay_wanted(void) { return (g_settings.timer && game_in_play()) || hash_wanted(); }

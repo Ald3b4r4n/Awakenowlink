@@ -224,6 +224,9 @@ static void item_cheats() {
     }
 }
 
+#ifdef __ANDROID__
+extern "C" void menu_open_save_editor(void);
+#endif
 extern "C" void cheats_draw(float scale) {
     if (!game_in_play()) {
         ImGui::TextDisabled("%s", L("Load a save to use cheats."));
@@ -236,6 +239,9 @@ extern "C" void cheats_draw(float scale) {
     static int tab;
     opt_choice("Category", &tab, tabs, 4, 0, "Choose the settings to show.");
     opt_section(tabs[tab]);
+#ifdef __ANDROID__
+    if (opt_button("Save Editor", "Edit the active save.")) menu_open_save_editor();
+#endif
     draw[tab]();
     if (head) opt_list_end();
     opt_end();

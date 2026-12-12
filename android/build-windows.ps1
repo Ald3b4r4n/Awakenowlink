@@ -1,8 +1,9 @@
 param(
     [ValidatePattern('^[0-9A-Za-z][0-9A-Za-z.-]*$')]
-    [string] $Version = '0.2.2',
+    [string] $Version = '0.2.6',
     [ValidateRange(1, 2100000000)]
-    [int] $VersionCode = 2002
+    [int] $VersionCode = 2006,
+    [switch] $Offline
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,7 +42,9 @@ if (-not $env:LARECOMP_KEYSTORE) {
     }
 }
 
-& "$PSScriptRoot/gradlew.bat" -p $PSScriptRoot ':app:assembleRelease' --no-daemon --console=plain --max-workers=8
+$gradleFlags = @()
+if ($Offline) { $gradleFlags += '--offline' }
+& "$PSScriptRoot/gradlew.bat" @gradleFlags -p $PSScriptRoot ':app:assembleRelease' --no-daemon --console=plain --max-workers=8
 if ($LASTEXITCODE) { throw 'Gradle failed. Build output has been kept for diagnosis.' }
 
 $art = $env:AWAKENOWLINK_ART_DIR
