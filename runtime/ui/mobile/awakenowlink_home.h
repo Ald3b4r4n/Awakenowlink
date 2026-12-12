@@ -48,27 +48,34 @@ inline ImVec2 artwork_fit_origin(int width, int height, ImVec2 size) {
 inline void coast(ImDrawList *dl, ImVec2 size, ImVec2 crop) {
     float k = size.x / (1672.f * (1 - 2 * crop.x));
     auto point = [&](float x, float y) { return ImVec2((x - 1672*crop.x)*k, (y - 941*crop.y)*k); };
-    float t = (float)ImGui::GetTime();
-    // Different wavelengths break up the reflected sunlight as the swells pass.
-    for (int i = 0; i < 112; ++i) {
-        float phase = t * (1.1f + .11f*(i%7)) + i*2.4f;
-        float y = 224 + (i*97 % 470) + 2*sinf(phase);
-        float x = 1190 + (i*137 % 468) + 8*cosf(phase*.65f);
+    // SDL's monotonic clock keeps moving even when input is idle.
+    double seconds = SDL_GetTicksNS() * 1e-9;
+    float t = (float)fmod(seconds, 3600.);
+    // Wind-driven ripples break the sunset reflection into travelling crests.
+    for (int i=0; i<76; ++i) {
+        float phase = t*(1.45f+.17f*(i%5)) + i*2.39f;
+        float y = 230 + (i*113 % 413) + 5*sinf(phase);
+        float x = 1220 + (i*139 % 460) + 21*cosf(.8f*phase);
         float glow = .5f + .5f*sinf(phase);
-        float len = (4 + i%17) * (.5f+glow);
-        bool sun = fabsf(x-1425) < 84 + .13f*(y-224);
-        ImU32 tint = sun ? IM_COL32(255,221,143,(int)(110*glow)) : IM_COL32(169,239,240,(int)(48*glow));
-        dl->AddLine(point(x-len,y),point(x+len,y+.8f*sinf(phase)),tint,k*(1+i%3*.55f));
+        float len = (12+i%26)*(.45f+glow);
+        bool sun = fabsf(x-1425) < 60 + .14f*(y-220);
+        ImU32 tint = sun ? IM_COL32(255,225,150,(int)(186*glow)) : IM_COL32(145,234,248,(int)(106*glow));
+        ImVec2 wave[9];
+        for (int n=0; n<9; ++n) {
+            float u = (n-4)*.25f;
+            wave[n] = point(x+len*u,y+2.8f*sinf(4*u-phase));
+        }
+        dl->AddPolyline(wave,9,tint,0,k*(1.4f+glow*1.9f));
     }
-    // Soft cloud banks drift behind the distant islands, clear of the lantern.
     for (int i=0; i<3; ++i) {
-        float x = 983 + fmodf(t*(3+i)+237*i, 800.f);
-        float y = 111 + i*17;
+        float x = 946 + (float)fmod(seconds*(20+i*5)+278*i, 838.);
+        float y = 120 + i*12;
+        float fade = fminf(1,(x-946)/100);
         for (int j=-4; j<=4; ++j) {
-            float r = 13 + 6*cosf(j*1.6f+i);
-            for (int layer=0; layer<4; ++layer)
-                dl->AddEllipseFilled(point(x+14*j,y+3*sinf(j*2.f)),ImVec2((r+layer*3)*k,(r*.41f+layer*1.5f)*k),
-                                     IM_COL32(255,225,199,10),0,16);
+            float r = 21 + 8*cosf(j*1.6f+i);
+            for (int layer=0; layer<3; ++layer)
+                dl->AddEllipseFilled(point(x+18*j,y+5*sinf(j*2.f)),ImVec2((r+layer*4)*k,(r*.48f+layer*2)*k),
+                                     IM_COL32(255,226,207,(int)(33*fade)),0,16);
         }
     }
     // Small separate leaf clusters pivot around their stems.
@@ -76,19 +83,38 @@ inline void coast(ImDrawList *dl, ImVec2 size, ImVec2 crop) {
                               {1125,363},{1067,371},{585,467},{724,514},{980,480},{1081,534}};
     for (auto &stem : stems) {
         float x=stem[0], y=stem[1];
-        float wind=.22f*sinf(t*1.8f-x*.014f)+.09f*sinf(t*3.3f+y);
+        float wind=.48f*sinf(t*1.8f-x*.014f)+.18f*sinf(t*3.3f+y);
         for (int j=-1; j<=1; ++j) {
             float angle=wind+j*.87f;
-            float len=7.f+j;
+            float len=10.f+j;
             auto leaf=point(x+len*sinf(angle),y-len*cosf(angle));
-            dl->AddEllipseFilled(leaf, ImVec2(4*k,len*k), j==1 ? IM_COL32(193,196,82,178) :
+            dl->AddEllipseFilled(leaf, ImVec2(5*k,len*k), j==1 ? IM_COL32(193,196,82,178) :
                                  IM_COL32(92,144,79,200),angle,12);
         }
     }
-    float pulse=.5f+.38f*sinf(t*1.68f)+.12f*sinf(t*3.7f);
+    // A rotating lantern projects a tapered shaft through the sea mist.
+    float spin = (float)fmod(seconds * 1.35, 6.283185307);
+    float reach = cosf(spin);
+    float pulse = .5f + .5f*sinf(spin);
     ImVec2 lamp=point(857,205);
+    if (fabsf(reach) > .05f) {
+        float farX = 857 + 900*reach;
+        float farY = 205 + 145*sinf(spin);
+        for (int band=1; band<=9; ++band) {
+            float spread = band * 9.f * fabsf(reach);
+            int first = dl->VtxBuffer.Size;
+            dl->AddTriangleFilled(lamp,point(farX,farY-copysignf(spread,reach)),
+                                  point(farX,farY+copysignf(spread,reach)),IM_COL32(255,228,144,24));
+            for (int n=first;n<dl->VtxBuffer.Size;++n) {
+                auto &v=dl->VtxBuffer[n];
+                float fade=1-.85f*fminf(1,fabsf(v.pos.x-lamp.x)/(900*k));
+                int alpha=(int)((v.col >> IM_COL32_A_SHIFT)*fade*fabsf(reach));
+                v.col=(v.col & ~IM_COL32_A_MASK) | ((ImU32)alpha << IM_COL32_A_SHIFT);
+            }
+        }
+    }
     for (int i=10;i>0;--i)
-        dl->AddCircleFilled(lamp,(6+i*6)*k*(.85f+.22f*pulse),IM_COL32(255,188,54,(int)(4+12*pulse)),40);
+        dl->AddCircleFilled(lamp,(6+i*10)*k*(.62f+.5f*pulse),IM_COL32(255,188,54,(int)(3+22*pulse)),40);
     dl->AddCircleFilled(lamp, (8+3*pulse)*k, IM_COL32(255,253,205,(int)(90+150*pulse)),24);
 }
 
@@ -100,8 +126,8 @@ inline void artwork(ImDrawList *dl, ImTextureID image, int width, int height, Im
         ImVec2 at = artwork_fit_origin(width, height, size);
         dl->AddImage(image, at, ImVec2(size.x - at.x, size.y - at.y));
     }
-    if (!contain && width == 1672 && height == 941) coast(dl, size, crop);
     artwork_shade(dl, size);
+    if (!contain) coast(dl, size, crop);
 }
 
 inline void heading(ImFont *font, ImVec2 at, float s, float width) {
