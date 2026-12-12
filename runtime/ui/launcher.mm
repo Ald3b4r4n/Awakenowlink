@@ -1047,17 +1047,20 @@ static int g_bg_w, g_bg_h;
 static uint64_t g_wallpaper;
 static int g_wallpaper_w, g_wallpaper_h;
 
-static void load_awakenowlink_art() {
+static uint64_t g_wordmark;
+static int g_logo_w, g_logo_h;
+
+static void load_home_texture(const char *name, uint64_t &id, int &width, int &height) {
     char path[1024];
-    if (!rt_resource("launcher-wallpaper.png", NULL, path, sizeof path)) return;
+    if (!rt_resource(name, NULL, path, sizeof path)) return;
     SDL_Surface *source = SDL_LoadPNG(path);
     if (!source) return;
     SDL_Surface *rgba = SDL_ConvertSurface(source, SDL_PIXELFORMAT_RGBA32);
     SDL_DestroySurface(source);
     if (!rgba) return;
-    g_wallpaper_w = rgba->w;
-    g_wallpaper_h = rgba->h;
-    g_wallpaper = vk_imgui_texture_rgba(rgba->pixels, rgba->w, rgba->h);
+    width = rgba->w;
+    height = rgba->h;
+    id = vk_imgui_texture_rgba(rgba->pixels, rgba->w, rgba->h);
     SDL_DestroySurface(rgba);
 }
 #endif
@@ -2609,7 +2612,8 @@ extern "C" void launcher_run(const char *root) {
         fprintf(stderr, "[launcher] removed the old game data image (romfs.bin)\n");
     std::string status = check_game_files(g_root);
 #ifdef __ANDROID__
-    load_awakenowlink_art();
+    load_home_texture("launcher-wallpaper.png", g_wallpaper, g_wallpaper_w, g_wallpaper_h);
+    load_home_texture("launcher-wordmark.png", g_wordmark, g_logo_w, g_logo_h);
 #endif
     if (check_copied_files(g_root).empty()) load_background(dev);  // (also behind an update of the game code)
     // the RANDOMIZER row's choices: 0 New Seed, then the seeds (starting on the last one played)
@@ -3075,7 +3079,9 @@ extern "C" void launcher_run(const char *root) {
             ImGui::SetCursorPos(ImVec2(x0, 120 * s));
             ImGui::PushFont(g_font_title);
 #ifdef __ANDROID__
-            if (android_home) awakenowlink::heading(g_font_menu, ImGui::GetCursorScreenPos(), s, ds.x - x0 - safe_r - 30 * s);
+            if (android_home) awakenowlink::heading(g_font_menu, ImGui::GetCursorScreenPos(), s,
+                fminf(ds.x - x0 - safe_r - 30*s, ds.x * .39f), (ImTextureID)g_wordmark,
+                g_logo_h ? (float)g_logo_w/g_logo_h : 1.f);
 #endif
             if (page == MAIN && !android_home) {  // gold to orange, shadowed (not behind the Settings / System windows)
                 const char *t = "ReAwakening";
@@ -3790,7 +3796,7 @@ extern "C" void launcher_run(const char *root) {
     ImGui::SetCurrentContext(prev_ctx);
     g_bg = 0;
 #ifdef __ANDROID__
-    g_wallpaper = 0;
+    g_wallpaper = g_wordmark = 0;
 #endif
     g_start_screen = 0;
     if (g_prep_only) g_menu_skipped = true, update_notice_maybe();  // (the check finished already: said now)
