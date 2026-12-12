@@ -43,7 +43,7 @@ O launcher procura novas versões estáveis ao abrir. Para verificar manualmente
 
 ## Vídeo e trapaças
 
-- **Vídeo.** Ajuste a resolução dinâmica, a meta de FPS, o filtro bilinear, o FSR 1 EASU, o FSR 1 completo e o antisserrilhamento SMAA.
+- **Vídeo.** Abra **Configurações → Vídeo** para ajustar a resolução dinâmica, a meta de FPS, o filtro bilinear, o FSR 1 EASU, o FSR 1 completo e o antisserrilhamento SMAA.
 - **Trapaças.** Carregue um save e abra **Trapaças** (*Cheats*) no menu dentro do jogo. O painel oferece vida infinita, ajuste de rupees, busca e adição de itens, munição ilimitada e carregamento instantâneo da espada na versão 1.0.0 do jogo. Para o pulo duplo, pule com a Pena de Roc e toque em **Pulo** na tela ou pressione **ZL** no controle. Para o *Moon Jump*, segure **Pulo** ou **ZL** para subir, mesmo sem a pena.
 
 ## Controles e menus

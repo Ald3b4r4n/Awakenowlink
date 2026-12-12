@@ -1731,48 +1731,6 @@ static bool phone_pick_row(const char *title, const char *pick, int choice, int 
     return pressed;
 }
 
-#ifdef __ANDROID__
-static void android_video_shortcuts(ImVec2 at, float s, float width) {
-    using namespace awakenowlink;
-    ImDrawList *dl = ImGui::GetWindowDrawList();
-    video_card(dl, g_font_small, at, s, width, L("Video"));
-    float row = at.y + 69 * s;
-    auto control = [&](const char *id, const char *title, const char *value, bool enabled = true) {
-        bool pressed = video_row(id, title, value, g_font_small, ImVec2(at.x + 17 * s, row),
-                                 s, width - 34 * s, enabled);
-        row += 60 * s;
-        return pressed;
-    };
-    bool changed = false;
-    if (control("##dynamic", L("Dynamic resolution"), L(g_settings.dyn_res ? "On" : "Off"))) {
-        g_settings.dyn_res = !g_settings.dyn_res;
-        changed = true;
-    }
-    int fps = g_settings.fps_target;
-    if (control("##fps", L("FPS target"), fps == FPS_TARGET_MIXED ? "30 / 60" : fps == FPS_TARGET_30 ? "30 FPS" : "60 FPS",
-                g_settings.dyn_res)) {
-        g_settings.fps_target = fps == FPS_TARGET_60 ? FPS_TARGET_30 : fps == FPS_TARGET_30 ? FPS_TARGET_MIXED : FPS_TARGET_60;
-        changed = true;
-    }
-    int ups = g_settings.upscaler;
-    const char *name = ups == UPSCALE_FSR1 ? "FSR 1" : ups == UPSCALE_FSR1_EASU ? "FSR 1 EASU" : L("Bilinear");
-    if (control("##scaling", L("Upscaler"), name)) {
-        g_settings.upscaler = ups == UPSCALE_BILINEAR ? UPSCALE_FSR1_EASU :
-                              ups == UPSCALE_FSR1_EASU ? UPSCALE_FSR1 : UPSCALE_BILINEAR;
-        g_settings.upscaler_auto = false;
-        changed = true;
-    }
-    if (control("##smaa", L("Anti-aliasing"), L(g_settings.antialias == AA_SMAA ? "SMAA" : "Off"))) {
-        g_settings.antialias = g_settings.antialias == AA_SMAA ? AA_OFF : AA_SMAA;
-        changed = true;
-    }
-    if (changed) {
-        settings_save();
-        menu_sfx_play(MENU_SFX_TAB);
-    }
-}
-#endif
-
 // Controllers, as in the in-game menu (runtime/ui/menu.mm): read straight from SDL, confirm / back as the Confirm
 // button setting says (pad_nav.h: the game's layout, or the controller's convention); d-pad / left stick move.
 // (ImGui's own SDL gamepad handling is switched off: per the user, it didn't work on the start screen.)
@@ -3113,9 +3071,6 @@ extern "C" void launcher_run(const char *root) {
             float safe_l, safe_t, safe_r, safe_b;
             safe_insets(&safe_l, &safe_t, &safe_r, &safe_b);
             float x0 = fmaxf(90 * s, safe_l + 30 * s);
-            float video_w = 404 * s;
-            float video_x = ds.x - fmaxf(60 * s, safe_r + 30 * s) - video_w;
-            bool inline_video = android_home && video_x - x0 >= 650 * s;
             float actions_w = fminf(325 * s, ds.x - x0 - safe_r - 30 * s);
             ImGui::SetCursorPos(ImVec2(x0, 120 * s));
             ImGui::PushFont(g_font_title);
@@ -3195,7 +3150,7 @@ extern "C" void launcher_run(const char *root) {
 #if PLAT_TOUCH
                 rando_pressed = phone_pick_row(L("RANDOMIZER"), pick, choice, n, status.empty(),
                                                status.empty() && !waiting && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId),
-                                               inline_video ? (video_x - 16 * s) / 0.9f : ds.x, &hov);
+                                               ds.x, &hov);
                 if (g_pick_step) {  // (an arrow tapped or the choice swiped)
                     choice = std::max(0, std::min(choice + g_pick_step, n - 1));
                     g_pick_step = 0;
@@ -3288,15 +3243,7 @@ extern "C" void launcher_run(const char *root) {
                     if (awakenowlink::action("##about_main", L("About"), g_font_small,
                                              ImVec2(x0, 418 * s), s, actions_w, false))
                         ImGui::OpenPopup("##about_app");
-                    ImGui::SetNextWindowPos(ImVec2(ds.x / 2, ds.y / 2), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-                    if (ImGui::BeginPopupModal("##about_app", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
-                        ImGui::TextUnformatted("Awakenowlink  /  Android");
-                        ImGui::TextUnformatted("Antonio Rafael");
-                        if (ImGui::Button("GitHub")) SDL_OpenURL("https://github.com/Ald3b4r4n/Awakenowlink");
-                        ImGui::SameLine();
-                        if (ImGui::Button(L("Close")) || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
-                        ImGui::EndPopup();
-                    }
+                    awakenowlink::about(ds, s, g_font_menu, g_font_small, L("Close"));
                 }
 #endif
                 if (to_settings) {                                             //  stays selected)
@@ -3318,9 +3265,6 @@ extern "C" void launcher_run(const char *root) {
 #endif
                     if (menu_item(L("SET UP GAME FILES"), !busy)) page = SETUP;
                 }
-#ifdef __ANDROID__
-                if (inline_video && page == MAIN) android_video_shortcuts(ImVec2(video_x, 211 * s), s, video_w);
-#endif
 #if !PLAT_TOUCH
                 ImGui::SetCursorPosX(x0);
                 if (menu_item(L("QUIT"), true)) exit(0);  // (a phone app has no quit: the home gesture)
