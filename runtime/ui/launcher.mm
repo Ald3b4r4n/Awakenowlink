@@ -1113,6 +1113,9 @@ static void load_background(GpuDevice dev) {
 
 // ------------------------------------------------------------------ seeds
 static std::vector<std::string> list_seeds() {
+#ifdef __ANDROID__
+    return {};
+#endif
     std::vector<std::string> out;
     if (DIR *d = opendir("rando")) {
         while (struct dirent *e = readdir(d)) {
@@ -2676,7 +2679,9 @@ extern "C" void launcher_run(const char *root) {
         const char *pg = strchr(getenv("LARECOMP_LAUNCHER_SHOT"), ':');
         if (pg && (!strncmp(pg + 1, "settings", 8) || !strcmp(pg + 1, "askdelete"))) page = SETTINGS, menu_tabs_focus(true);
         if (pg && !strcmp(pg + 1, "setup")) page = SETUP;
+#ifndef __ANDROID__
         if (pg && !strcmp(pg + 1, "rando")) page = RANDO, menu_tabs_focus(false);
+#endif
         if (pg && !strcmp(pg + 1, "ios")) page = IOS;
         if (pg && !strcmp(pg + 1, "preparing")) page = SETUP, prep_progress(666, 1585), set_job(LN("Preparing shaders"));
         if (pg && !strcmp(pg + 1, "skipmenu")) prep_progress(666, 1585);  // (Skip ReAwakening Menu's bar: skip_menu = 1)
@@ -3172,6 +3177,7 @@ extern "C" void launcher_run(const char *root) {
                     ImGui::SetWindowFontScale(1.0f);
                 }
 
+#ifndef __ANDROID__
                 // RANDOMIZER ‹ New Seed / Seed: <name> ›: New Seed opens the Randomizer panel, a seed starts the game with
                 // it. Left / right step through them and stop at either end (keyboard, controller, the mouse on the
                 // arrows, a tap or swipe on phones).
@@ -3251,6 +3257,7 @@ extern "C" void launcher_run(const char *root) {
                 }
                 if (rando_pressed) start_seed = seeds[choice - 1], pressed = true;
 
+#endif
                 // first start ever: the aspect ratio question, then the game
                 if (g_play_pending && status.empty()) pressed = true, g_play_pending = false;
                 if (pressed) {
@@ -3261,7 +3268,7 @@ extern "C" void launcher_run(const char *root) {
                 menu_style_begin(ImGui::GetIO().DisplaySize.y / 1080.0f), plastic_widgets(true);
                 if (aspect_prompt(s)) play = true;
                 plastic_widgets(false), menu_style_end();
-                if (android_home) ImGui::SetCursorPosY(421 * s);
+                if (android_home) ImGui::SetCursorPosY(350 * s);
                 ImGui::SetCursorPosX(x0);
                 if (g_refocus == SETTINGS) ImGui::SetKeyboardFocusHere(), g_refocus = MAIN;  // (back from Settings: it
                 bool to_settings;
@@ -3276,6 +3283,22 @@ extern "C" void launcher_run(const char *root) {
                     to_settings = menu_item(L("SETTINGS"), true);
                     ImGui::SetWindowFontScale(1.0f);
                 }
+#ifdef __ANDROID__
+                if (android_home) {
+                    if (awakenowlink::action("##about_main", L("About"), g_font_small,
+                                             ImVec2(x0, 418 * s), s, actions_w, false))
+                        ImGui::OpenPopup("##about_app");
+                    ImGui::SetNextWindowPos(ImVec2(ds.x / 2, ds.y / 2), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+                    if (ImGui::BeginPopupModal("##about_app", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
+                        ImGui::TextUnformatted("Awakenowlink  /  Android");
+                        ImGui::TextUnformatted("Antonio Rafael");
+                        if (ImGui::Button("GitHub")) SDL_OpenURL("https://github.com/Ald3b4r4n/Awakenowlink");
+                        ImGui::SameLine();
+                        if (ImGui::Button(L("Close")) || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+                        ImGui::EndPopup();
+                    }
+                }
+#endif
                 if (to_settings) {                                             //  stays selected)
                     static bool opened;
                     menu_tabs_focus(!opened);  // (first time this session: Prelaunch; later: the selected tab)
@@ -3358,11 +3381,17 @@ extern "C" void launcher_run(const char *root) {
                     float indent = PLAT_TOUCH ? menu_page_corner(3, sc) : 0;
                     menu_tabs_draw(sc, g_font_small, g_font_menu, false, NULL, 3);
                     if (indent > 0) ImGui::Unindent(indent);
+#ifndef __ANDROID__
                     if (PLAT_TOUCH && rando_tab_close_pressed()) back = true;
+#endif
                 } else menu_tabs_draw(sc, g_font_small, g_font_menu, false, prelaunch_tab);
                 int cap_dev;
                 bind_capture_active(&cap_dev, NULL, NULL);
-                if (!popup && !typing && cap_dev < 0 && !controls_ui_took_back() && !rando_tab_took_back() && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
+                if (!popup && !typing && cap_dev < 0 && !controls_ui_took_back() &&
+#ifndef __ANDROID__
+                !rando_tab_took_back() &&
+#endif
+                 ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
                     (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
                     back = true;
                 ImGui::PopFont();

@@ -46,9 +46,16 @@ O launcher procura novas versões estáveis ao abrir. Para verificar manualmente
 - **Vídeo.** Ajuste a resolução dinâmica, a meta de FPS, o filtro bilinear, o FSR 1 EASU, o FSR 1 completo e o antisserrilhamento SMAA.
 - **Trapaças.** Carregue um save e abra **Trapaças** (*Cheats*) no menu dentro do jogo. O painel oferece vida infinita, ajuste de rupees, busca e adição de itens, munição ilimitada e carregamento instantâneo da espada na versão 1.0.0 do jogo. Para o pulo duplo, pule com a Pena de Roc e toque em **Pulo** na tela ou pressione **ZL** no controle. Para o *Moon Jump*, segure **Pulo** ou **ZL** para subir, mesmo sem a pena.
 
+## Controles e menus
+
+- Em **Configurações → Toque → Tela**, use **Opacity** para ajustar os controles de toque de 15% a 100% e **Menu opacity** para ajustar os menus durante a partida de 50% a 100%. Valores menores deixam o jogo mais visível.
+- Use o lápis no alto da tela para mover e redimensionar os botões. O direcional mantém o modo analógico ou digital escolhido nas configurações.
+- Com uma partida carregada, abra **Trapaças → Editor de arquivo salvo** para editar o save ativo. O teleporte continua em **Teleporte**.
+- A versão Android 0.2.6 inicia a campanha original. Os saves antigos do Randomizer ficam separados e não podem ser abertos nesta versão.
+
 ## Compilação e publicação
 
-Consulte o [guia de compilação para Android](docs/android.md). No Windows, o script gera o APK assinado em `dist/` e limpa os arquivos intermediários. A variável `AWAKENOWLINK_ART_DIR` permite usar arte local em um APK com sufixo `-personal-arm64.apk`. Os APKs públicos usam a [arte original do projeto](android/artwork).
+No Windows, o script gera um APK assinado com a arte pública em `dist/`. Após concluir a compilação, ele limpa os arquivos intermediários e mantém somente o APK recém-gerado na pasta. Para uma compilação personalizada, aponte explicitamente `AWAKENOWLINK_ART_DIR` para a pasta de arte local. Esse APK recebe o sufixo `-personal-arm64.apk`. Consulte o [guia de compilação para Android](docs/android.md) e a [arte original do projeto](android/artwork).
 
 O envio de uma tag no formato `vMAJOR.MINOR.PATCH` aciona a compilação, a verificação e a publicação do APK assinado. As credenciais ficam nos segredos do repositório. As atualizações precisam manter o mesmo certificado de assinatura.
 

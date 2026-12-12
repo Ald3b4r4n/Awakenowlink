@@ -464,6 +464,11 @@ extern "C" void touch_tab_draw(float scale) {
         if (row("Size", &sz, size_names, 21, 8, "The on-screen buttons' size.", false)) g_settings.touch_size = (60 + sz * 5) / 100.0f;
         if (row("Opacity", &op, op_names, 18, 9, "How see-through the on-screen buttons are.", false))
             g_settings.touch_opacity = (15 + op * 5) / 100.0f;
+#ifdef __ANDROID__
+        int menu = (int)lroundf(g_settings.menu_opacity * 20) - 10;
+        if (row("Menu opacity", &menu, op_names + 7, 11, 10, "Opacity of the in-game menus.", false))
+            g_settings.menu_opacity = (10 + menu) / 20.0f;
+#endif
     }
     opt_section("Layout");
     {

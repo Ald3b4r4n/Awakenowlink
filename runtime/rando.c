@@ -125,7 +125,12 @@ static void add_nice_bombs(void) {
 
 static void init(void) {
     settings_load();
+#ifdef __ANDROID__
+    // Old seed folders have their own saves. Leave them untouched and boot the campaign.
+    const char *seed = NULL;
+#else
     const char *seed = getenv("LARECOMP_RANDO_SEED") ? getenv("LARECOMP_RANDO_SEED") : g_settings.rando_seed;
+#endif
     if (!seed || !seed[0]) { rando_seed_activate(NULL); return; }
     snprintf(g_seed_dir, sizeof g_seed_dir, "rando/%s", seed);
     struct stat sb;

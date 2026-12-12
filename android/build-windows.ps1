@@ -1,8 +1,9 @@
 param(
     [ValidatePattern('^[0-9A-Za-z][0-9A-Za-z.-]*$')]
-    [string] $Version = '0.2.2',
+    [string] $Version = '0.2.6',
     [ValidateRange(1, 2100000000)]
-    [int] $VersionCode = 2002
+    [int] $VersionCode = 2006,
+    [switch] $Offline
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,7 +19,6 @@ if (-not (Test-Path "$PSScriptRoot/deps/out/lib/libSDL3.so")) {
 }
 
 $work = Join-Path $repo '.local-build'
-if (-not $env:AWAKENOWLINK_ART_DIR) { $env:AWAKENOWLINK_ART_DIR = Join-Path $work 'art' }
 $out = Join-Path $repo 'dist'
 $env:GRADLE_USER_HOME = Join-Path $work 'gradle'
 $env:ANDROID_USER_HOME = Join-Path $work 'android-home'
@@ -42,12 +42,14 @@ if (-not $env:LARECOMP_KEYSTORE) {
     }
 }
 
-& "$PSScriptRoot/gradlew.bat" -p $PSScriptRoot ':app:assembleRelease' --no-daemon --console=plain --max-workers=8
+$gradleFlags = @()
+if ($Offline) { $gradleFlags += '--offline' }
+& "$PSScriptRoot/gradlew.bat" @gradleFlags -p $PSScriptRoot ':app:assembleRelease' --no-daemon --console=plain --max-workers=8
 if ($LASTEXITCODE) { throw 'Gradle failed. Build output has been kept for diagnosis.' }
 
 $art = $env:AWAKENOWLINK_ART_DIR
-$edition = if ((Test-Path -LiteralPath (Join-Path $art 'icon.png')) -or
-                (Test-Path -LiteralPath (Join-Path $art 'wallpaper.png'))) { '-personal' } else { '' }
+$edition = if ($art -and ((Test-Path -LiteralPath (Join-Path $art 'icon.png')) -or
+                         (Test-Path -LiteralPath (Join-Path $art 'wallpaper.png')))) { '-personal' } else { '' }
 $apk = Join-Path $out "Awakenowlink-$Version$edition-arm64.apk"
 $builtApk = Join-Path $PSScriptRoot 'app/build/outputs/apk/release/app-release.apk'
 $signer = Get-ChildItem -Path (Join-Path $env:ANDROID_HOME 'build-tools/*/apksigner.bat') -File |
@@ -70,3 +72,12 @@ foreach ($relative in @('android\app\build', 'android\app\.cxx', 'android\build'
 }
 
 Get-FileHash -Algorithm SHA256 -LiteralPath $apk
+
+# Only rotate artifacts after the new APK is signed and copied to dist.
+$dist = Get-Item -LiteralPath $out
+if ($dist.FullName -ine $out -or ($dist.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw "Unexpected APK cleanup path: $($dist.FullName)"
+}
+Get-ChildItem -LiteralPath $dist.FullName -File -Filter 'Awakenowlink-*-arm64.apk' |
+    Where-Object { $_.FullName -ine $apk -and $_.Name -match '^Awakenowlink-[0-9A-Za-z][0-9A-Za-z.-]*-arm64\.apk$' } |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName }
