@@ -7,7 +7,7 @@ namespace awakenowlink {
 inline constexpr ImU32 ink = IM_COL32(235, 248, 242, 255);
 inline constexpr ImU32 muted = IM_COL32(155, 187, 176, 255);
 inline constexpr ImU32 mint = IM_COL32(123, 239, 185, 255);
-inline constexpr ImU32 edge = IM_COL32(49, 86, 74, 255);
+inline constexpr ImU32 edge = IM_COL32(213, 171, 86, 255);
 
 inline void text(ImDrawList *dl, ImFont *font, float size, ImVec2 p, ImU32 color, const char *label, float width) {
     float measured = font->CalcTextSizeA(size, 1e8f, 0, label).x;
@@ -58,7 +58,7 @@ inline void artwork(ImDrawList *dl, ImTextureID image, int width, int height, Im
 inline void heading(ImFont *font, ImVec2 at, float s, float width) {
     ImDrawList *dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled(ImVec2(at.x, at.y), ImVec2(at.x + 44 * s, at.y + 4 * s), mint, 2 * s);
-    text(dl, font, 80 * s, ImVec2(at.x, at.y + 18 * s), ink, "Awakenowlink", width);
+    text(dl, font, 80 * s, ImVec2(at.x, at.y + 18 * s), IM_COL32(255, 229, 154, 255), "Awakenowlink", width);
 }
 
 inline bool action(const char *id, const char *label, ImFont *font, ImVec2 at, float s, float width,
@@ -69,18 +69,23 @@ inline bool action(const char *id, const char *label, ImFont *font, ImVec2 at, f
     bool hot = ImGui::IsItemHovered() || ImGui::IsItemFocused();
     ImVec2 end(at.x + width, at.y + 50 * s);
     ImDrawList *dl = ImGui::GetWindowDrawList();
-    ImU32 fill = primary && enabled ? (hot ? IM_COL32(170, 255, 208, 255) : mint) : IM_COL32(20, 46, 42, 255);
-    dl->AddRectFilled(at, end, fill, 12 * s);
-    dl->AddRect(at, end, hot && enabled ? ink : edge, 12 * s, 0, s);
+    ImU32 fill = primary && enabled ? (hot ? IM_COL32(255, 241, 183, 255) : IM_COL32(246, 209, 122, 255)) : IM_COL32(20, 46, 42, 255);
+    dl->AddRectFilled(ImVec2(at.x, at.y+4*s), ImVec2(end.x, end.y+4*s), IM_COL32(0,0,0,100), 16*s);
+    dl->AddRectFilled(at, end, fill, 16*s);
+    if (primary && enabled) {
+        ImVec2 a(at.x+18*s, at.y+15*s);
+        dl->AddTriangleFilled(a, ImVec2(a.x+16*s,a.y+10*s), ImVec2(a.x,a.y+20*s), IM_COL32(13,54,42,255));
+    }
+    dl->AddRect(at, end, hot && enabled ? ink : edge, 16 * s, 0, 2*s);
     ImU32 color = !enabled ? muted : primary ? IM_COL32(9, 34, 30, 255) : ink;
-    text(dl, font, 27 * s, ImVec2(at.x + 17 * s, at.y + 8 * s), color, label, width - 34 * s);
+    text(dl, font, 27 * s, ImVec2(at.x + 46 * s, at.y + 8 * s), color, label, width - 62 * s);
     ImGui::EndDisabled();
     return pressed;
 }
 
 inline void video_card(ImDrawList *dl, ImFont *font, ImVec2 at, float s, float width, const char *title) {
     ImVec2 end(at.x + width, at.y + 326 * s);
-    dl->AddRectFilled(at, end, IM_COL32(13, 34, 33, 255), 23 * s);
+    dl->AddRectFilled(at, end, IM_COL32(9, 47, 39, 229), 23 * s);
     dl->AddRect(at, end, edge, 23 * s, 0, s);
     text(dl, font, 35 * s, ImVec2(at.x + 24 * s, at.y + 15 * s), ink, title, width - 48 * s);
 }

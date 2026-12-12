@@ -657,6 +657,46 @@ static void icon(ImDrawList *dl, ImTextureID id, ImVec2 c, float r, float a) {
                  col(255, 255, 255, fmaxf(a, 0.75f)));
 }
 
+#ifdef __ANDROID__
+static void medallion(ImDrawList *dl, ImVec2 c, float r, bool pressed, bool selected, bool base) {
+    dl->AddCircle(ImVec2(c.x,c.y+r*.06f), r, col(34,18,4,.58f), 48, r*.08f);
+    dl->AddCircle(c,r*.98f,col(99,65,29,1),64,r*.045f);
+    dl->AddCircle(c,r*.94f,selected ? col(95,235,184,1) : col(255,237,183,1),64,r*.05f);
+    dl->AddCircle(c,r*.905f,col(172,127,67,1),64,r*.04f);
+    int first = dl->VtxBuffer.Size;
+    dl->AddCircleFilled(c,r*.89f,IM_COL32_WHITE,64);
+    for (int i=first; i<dl->VtxBuffer.Size; i++) {
+        auto &v = dl->VtxBuffer[i];
+        float t = (c.y-v.pos.y)/r;
+        ImU32 tint = base ? col(129+31*t,101+28*t,66+24*t,1)
+                   : pressed ? col(236,177+35*t,65+29*t,1)
+                             : col(232+22*t,211+30*t,171+38*t,1);
+        v.col = (v.col & IM_COL32_A_MASK) | (tint & ~IM_COL32_A_MASK);
+    }
+}
+
+static void compass_pad(ImDrawList *dl, ImVec2 c, float r, int lx, int ly, bool selected) {
+    medallion(dl,c,r,false,selected,true);
+    dl->AddCircle(c,r*.77f,col(236,191,111,.85f),48,r*.018f);
+    for (int i=0; i<4; ++i) {
+        float x = i==0 ? 1 : i==2 ? -1 : 0, y = i==1 ? 1 : i==3 ? -1 : 0;
+        auto p = [&](float u,float v){ return ImVec2(c.x+r*(u*x-v*y), c.y+r*(u*y+v*x)); };
+        bool active = x*lx-y*ly > 9500;
+        dl->AddTriangleFilled(p(.98f,0),p(.39f,.36f),p(.39f,-.36f),col(75,44,15,1));
+        dl->AddTriangleFilled(p(.93f,0),p(.42f,.31f),p(.42f,-.31f),
+                              active ? col(255,189,43,1) : col(255,235,191,1));
+        dl->AddTriangleFilled(p(.77f,0),p(.53f,.14f),p(.53f,-.14f),col(90,55,18,1));
+    }
+    ImVec2 q(c.x+r*.07f*lx/32767.f,c.y-r*.07f*ly/32767.f);
+    medallion(dl,q,r*.35f,false,false,true);
+    for (int i=0;i<3;i++) {
+        float x=q.x+(i-1)*r*.129f, y=q.y+(i==1 ? -.10f : .12f)*r;
+        dl->AddTriangleFilled(ImVec2(x,y-r*.14f),ImVec2(x+r*.12f,y+r*.07f),
+                              ImVec2(x-r*.12f,y+r*.07f),col(255,211,62,1));
+    }
+}
+#endif
+
 // the stick: a compass rose under a glossy knob
 static void compass(ImDrawList *dl, ImVec2 c, float r, ImVec2 knob, float a, float th, bool sel) {
     a = fmaxf(a, 0.55f);
@@ -785,7 +825,12 @@ extern "C" void touch_draw(ImDrawList *dl, float w, float h, ImFont *font, ImFon
     g_want = g_editing ? EDITABLE : wanted(ctx);
     if (g_editing) wanted(X_PLAY);  // (the icons)
     nav_tick();
+#ifdef __ANDROID__
+    int hud_start = dl->VtxBuffer.Size;
+    float a = 1;
+#else
     float a = clampf(g_settings.touch_opacity, 0.15f, 1.0f);
+#endif
     uint64_t b = g_buttons | g_nav;
     float knob_x = g_knob_x, knob_y = g_knob_y;
     static int show_input = -1;  // LARECOMP_TOUCH_SHOW_INPUT=1: scripted input shown on the controls
@@ -819,8 +864,13 @@ extern "C" void touch_draw(ImDrawList *dl, float w, float h, ImFont *font, ImFon
             label_text(dl, font, c.r * 0.85f, p, "Start", col(255, 255, 255, fmaxf(fa, 0.8f)), true);
             continue;
         }
+#ifdef __ANDROID__
+        bool disc = true;
+        medallion(dl,p,r,on,sel,false);
+#else
         bool disc = slot_disc(dl, p, r, on, fa, th, sel);
         if (!disc) bubble(dl, p, r, on, i == C_A, fa, th, sel);
+#endif
         ImU32 ink = disc ? col(74, 52, 26, fmaxf(fa, 0.9f)) : col(255, 255, 255, fmaxf(fa, 0.85f));  // (on a disc: the game's brown)
         if (i == C_EDIT) {  // a pencil, tip down to the left
             float u = r * 0.55f, d = 0.7071f, wd = u * 0.24f;
@@ -889,11 +939,24 @@ extern "C" void touch_draw(ImDrawList *dl, float w, float h, ImFont *font, ImFon
         float sa = a * (g_editing && hidden(C_STICK) ? 0.35f : 1.0f);
         bool ssel = g_editing && g_sel == C_STICK;
         int32_t lx = g_editing ? 0 : g_lx.load(), ly = g_editing ? 0 : g_ly.load();
+#ifdef __ANDROID__
+        compass_pad(dl,sc,s.r,lx,ly,ssel);
+#else
         if (g_settings.touch_dpad) {
             if (!dpad_disc(dl, sc, s.r, lx, ly, sa, th, ssel)) dpad(dl, sc, s.r, lx, ly, sa, th, ssel);
         } else if (!compass_disc(dl, sc, s.r, ImVec2(knob_x, knob_y), sa, th, ssel))
             compass(dl, sc, s.r, ImVec2(knob_x, knob_y), sa, th, ssel);
+#endif
     }
+#ifdef __ANDROID__
+    if (!g_editing) {
+        float opacity = clampf(g_settings.touch_opacity, .15f, 1);
+        for (int i=hud_start; i<dl->VtxBuffer.Size; ++i) {
+            ImU32 &v = dl->VtxBuffer[i].col;
+            v = (v & ~IM_COL32_A_MASK) | ((ImU32)((v >> IM_COL32_A_SHIFT)*opacity) << IM_COL32_A_SHIFT);
+        }
+    }
+#endif
     if (g_editing) {  // the editor: the hint and Default / Cancel / Done at the top, - and + by the selected control
         // (in the menus' look: Baloo 2, brown pills edged in tan, Done in gold)
         ImU32 edge = col(200, 185, 126, 1), cream = col(255, 240, 216, 1), ink = col(74, 52, 26, 1);

@@ -189,7 +189,12 @@ static void set_open(bool open) {
 }
 
 static void page_open(int page) {
+#ifdef __ANDROID__
+    if (page == BAR_RANDO) return;
+    g_bar_cur = page == BAR_EDITOR ? BAR_CHEATS : page;
+#else
     g_bar_cur = page;
+#endif
     if (page == BAR_SETTINGS) {
         static bool opened;  // the controller's cursor: the first tab (Controls) the first time this session, later the
         menu_tabs_focus(!opened);  // selected one
@@ -1087,9 +1092,13 @@ static void ask_popup(float scale) {
     bool test_launcher = test && frames == 30 && !strcmp(test, "launcher");
     bool test_reset = test && frames == 30 && !strcmp(test, "reset");
     ImGui::PushFont(g_menu_font_big);
+    float mid = ImGui::GetWindowSize().x * 0.5f;
+    ImGui::SetCursorPosX(fmaxf(ImGui::GetCursorPosX(), mid - ImGui::CalcTextSize(quit ? L("Quit") : L("Reset Game")).x * 0.5f));
     ImGui::TextColored(plastic_col(plastic_theme().title), "%s", quit ? L("Quit") : L("Reset Game"));
     ImGui::PopFont();
     ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::SetCursorPosX(fmaxf(ImGui::GetCursorPosX(), mid - ImGui::CalcTextSize(L("Progress since your last save is lost.")).x * 0.5f));
     ImGui::TextUnformatted(L("Progress since your last save is lost."));
     ImGui::Spacing();
     ImGui::Spacing();
@@ -1105,7 +1114,11 @@ static void ask_popup(float scale) {
     ImGui::SetItemDefaultFocus();
     if (!quit) {
         ImGui::SameLine();
-        if (ImGui::Button(L("Reset"), bs) || test_reset) {
+        ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(248,198,68,255));
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(56,35,12,255));
+        bool reset = ImGui::Button(L("Reset"), bs);
+        ImGui::PopStyleColor(2);
+        if (reset || test_reset) {
             LOG("[menu] reset: the game boots again\n");
             settings_save();
             rt_request_reboot(RT_REBOOT_GAME);
@@ -1538,7 +1551,7 @@ static float page_corner_x(float scale) {
     float bs = 44 * 1.35f * scale;
     return fmaxf(14 * scale, plastic_corner_clear(12 * scale + bs * 0.5f, bs * 0.5f) - bs * 0.5f);
 }
-static void page_corner_icon(int tab, float scale) {
+static void page_corner_icon(int tab, float scale, ImVec2 at = {}, float radius = 0, ImU32 ink = 0, ImU32 fill = 0) {
     float bs = 44 * 1.35f * scale, ox = page_corner_x(scale), oy = 12 * scale;
     ImVec2 vp = ImGui::GetMainViewport()->Pos, c(vp.x + ox + bs * 0.5f, vp.y + oy + bs * 0.5f);
     // (a page whose X is in a pane (the Randomizer, Warp, Save Editor): level with that X, last frame's)
@@ -1549,8 +1562,22 @@ static void page_corner_icon(int tab, float scale) {
     p.w = 1;
     ImU32 cut = ImGui::ColorConvertFloat4ToU32(p);  // (the holes: the paper's colour)
     ImDrawList *gd = ImGui::GetWindowDrawList();
+    if (radius > 0) c = at, r = radius, gc = ink, cut = fill;
     gd->PushClipRectFullScreen();
-    if (tab == -1000) {
+    if (tab == 10) {
+        gd->PathArcTo(c, r*.78f, -1.0f, 4.14f, 24);
+        gd->PathStroke(gc, 0, r*.22f);
+        gd->AddLine(ImVec2(c.x,c.y-r),c,gc,r*.23f);
+    } else if (tab == 9) {
+        gd->AddRect(ImVec2(c.x-r,c.y-r),ImVec2(c.x,c.y+r),gc,0,0,r*.16f);
+        gd->AddLine(c,ImVec2(c.x+r,c.y),gc,r*.2f);
+        gd->AddTriangleFilled(ImVec2(c.x+r,c.y),ImVec2(c.x+.45f*r,c.y+.5f*r),ImVec2(c.x+.45f*r,c.y-.5f*r),gc);
+    } else if (tab == 12) {
+        gd->AddCircle(ImVec2(c.x,c.y-r*.48f),r*.49f,gc,20,r*.15f);
+        gd->AddRectFilled(ImVec2(c.x-r*.57f,c.y-r),ImVec2(c.x+r*.57f,c.y+.18f*r),gc,r*.45f);
+        gd->AddLine(c,ImVec2(c.x,c.y+r*.8f),gc,r*.23f);
+        gd->AddLine(ImVec2(c.x-r*.6f,c.y+r*.8f),ImVec2(c.x+r*.6f,c.y+r*.8f),gc,r*.23f);
+    } else if (tab == -1000) {
         gd->AddCircle(c, r * 0.52f, gc, 32, r * 0.34f);
         for (int k = 0; k < 8; k++) {
             float a = k * 3.14159265f / 4, ca = cosf(a), sa = sinf(a), hw = r * 0.15f;
@@ -1824,7 +1851,9 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float), int o
             }
             else ImGui::TextDisabled("%s", L("Load a save to edit it."));
             break;
+#ifndef __ANDROID__
         case 3: rando_tab_draw(scale); break;
+#endif
         case 4: if (warp_tab_draw(scale)) set_open(false); break;
         case 5: {  // (a one-time cheat changes the save: the same as the Save Editor, nohit.c - and the same rule)
             static uint8_t before[0x5ee0];
@@ -1907,6 +1936,16 @@ bool menu_reset_corner(float bx, float scale, ImFont *font, ImFont *font_big, bo
 // stick, arrows, L / R, Q / E) move the cursor, A / Enter opens the entry, B / Esc closes the menu. The mouse lights
 // the entry under it, a click opens it (the page is drawn from the next frame: the press that opened it isn't the
 // page's too).
+#ifdef __ANDROID__
+extern "C" void menu_open_save_editor(void) { page_open(BAR_EDITOR); }
+#endif
+static bool bar_visible(int id) {
+#ifdef __ANDROID__
+    return id != BAR_RANDO && id != BAR_EDITOR;
+#else
+    return true;
+#endif
+}
 static const char *g_bar_names[BAR_N] = {LN("Settings"), LN("Cosmetics"), LN("Randomizer"), LN("Warp"), LN("Save Editor"),
                                          LN("Achievements"), LN("Cheats"), LN("Reset"), LN("Quit"), ""};
 // an entry's tab at x, y (w x ph), its name in the current font at size fs
@@ -1930,7 +1969,7 @@ static void bar_draw(ImGuiIO &io, float scale) {
     float e = fminf((float)(now - g_bar_t0) / 0.18f, 1);  // (drops down from above the screen, slowing as it lands)
     e = 1 - (1 - e) * (1 - e) * (1 - e);
     ImGui::PushFont(g_menu_font);
-    float fs = ImGui::GetFontSize(), in = 30 * scale, ph = fs + 20 * scale, m = 12 * scale;
+    float fs = ImGui::GetFontSize(), in = 17 * scale, ph = fs + 20 * scale, m = 12 * scale;
     // (phones: inside the safe area sideways, the wider side inset on both sides; the top is free in landscape)
     float sx = PLAT_TOUCH ? (float)fmaxf(g_safe_l, g_safe_r) : 0;
     float bh = ph + 2 * in, top = m - (1 - e) * (bh + m);
@@ -1940,6 +1979,12 @@ static void bar_draw(ImGuiIO &io, float scale) {
                                     ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoBringToFrontOnFocus);
     ImDrawList *dl = ImGui::GetWindowDrawList();
     ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
+#ifdef __ANDROID__
+    ImVec2 end(wp.x + ws.x, wp.y + ws.y);
+    dl->AddRectFilled(wp, end, IM_COL32(42,32,13,246), 24*scale);
+    dl->AddRect(ImVec2(wp.x+4*scale,wp.y+4*scale), ImVec2(end.x-4*scale,end.y-4*scale),
+                IM_COL32(244,210,119,255), 21*scale, 0, 3*scale);
+#endif
     // the keys
     if (!ui_text_busy() && g_ask < 0 && g_notice.empty()) {
         auto pressed = [](ImGuiKey a, ImGuiKey b, ImGuiKey c) {
@@ -1949,7 +1994,10 @@ static void bar_draw(ImGuiIO &io, float scale) {
                            ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) || ImGui::IsKeyPressed(ImGuiKey_E, false) ? 1
                    : pressed(ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft, ImGuiKey_LeftArrow) ||
                            ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) || ImGui::IsKeyPressed(ImGuiKey_Q, false) ? -1 : 0;
-        if (step) g_bar_cur = (g_bar_cur + step + BAR_N) % BAR_N, menu_sfx_play(MENU_SFX_CURSOR);
+        if (step) {
+            do { g_bar_cur = (g_bar_cur + step + BAR_N) % BAR_N; } while (!bar_visible(g_bar_cur));
+            menu_sfx_play(MENU_SFX_CURSOR);
+        }
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false) || ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
             ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) || ImGui::IsKeyPressed(ImGuiKey_Space, false)) {
             if (g_bar_cur == BAR_CLOSE) set_open(false);
@@ -1964,16 +2012,27 @@ static void bar_draw(ImGuiIO &io, float scale) {
     float x = wp.x + in, y = wp.y + in, pad = 22 * scale, gap = 10 * scale;
     // too wide for the bar (eight entries: long names - Russian, German - on a phone's larger menu): tighter entries,
     // then the names a little smaller, as the Settings tabs do (tabs_body)
-    float text_w[BAR_CLOSE], names_w = 0, tfs = fs;
-    for (int k = 0; k < BAR_CLOSE; k++) names_w += text_w[k] = ImGui::CalcTextSize(L(g_bar_names[k])).x;
-    float room = ws.x - 2 * in - ph - gap * BAR_CLOSE;  // (the close X and the gaps)
-    if (names_w + 2 * pad * BAR_CLOSE > room) pad = fmaxf((room - names_w) / (2 * BAR_CLOSE), 8 * scale);
-    if (names_w + 2 * pad * BAR_CLOSE > room && names_w > 0) {
-        float k = fmaxf((room - 2 * pad * BAR_CLOSE) / names_w, 0.6f);
+    float text_w[BAR_CLOSE] = {}, names_w = 0, tfs = fs;
+    int count = 0;
+    float icon_space = 0;
+#ifdef __ANDROID__
+    icon_space = fs * 1.15f;
+#endif
+    for (int k = 0; k < BAR_CLOSE; k++) {
+        if (!bar_visible(k)) continue;
+        count++;
+        names_w += text_w[k] = ImGui::CalcTextSize(L(g_bar_names[k])).x + icon_space;
+    }
+    float room = ws.x - 2 * in - ph - gap * count;  // (the close X and the gaps)
+    pad = fmaxf((room - names_w) / (2 * count), 10 * scale);
+    if (names_w + 2 * pad * count > room && names_w > 0) {
+        float k = (room - 2 * pad * count) / names_w;
         tfs *= k;
+        icon_space *= k;
         for (float &t : text_w) t *= k;
     }
     for (int k = 0; k < BAR_CLOSE; k++) {
+        if (!bar_visible(k)) continue;
         float tw = text_w[k], w = tw + 2 * pad;
         ImGui::SetCursorScreenPos(ImVec2(x, y));
         ImGui::PushID(k);
@@ -1982,7 +2041,13 @@ static void bar_draw(ImGuiIO &io, float scale) {
         bool hot = ImGui::IsItemHovered();
         if (hot && mouse_moved && g_bar_cur != k) g_bar_cur = k, menu_sfx_play(MENU_SFX_CURSOR);
         if (clicked) page_open(k), menu_sfx_play(MENU_SFX_DECIDE);
-        bar_entry(dl, x, y, w, ph, pad, tfs, k == g_bar_cur, hot, L(g_bar_names[k]), scale);
+        bar_entry(dl, x, y, w, ph, pad + icon_space, tfs, k == g_bar_cur, hot, L(g_bar_names[k]), scale);
+#ifdef __ANDROID__
+        static const int symbols[] = {-1000, 7, 3, 4, 2, 12, 5, 10, 9};
+        page_corner_icon(symbols[k], scale, ImVec2(x + pad + .43f*tfs, y + ph*.46f), .43f*tfs,
+                         k == g_bar_cur ? pt.text_sel : pt.text,
+                         ImGui::ColorConvertFloat4ToU32(k == g_bar_cur ? pt.tab_sel : pt.tab));
+#endif
         x += w + gap;
     }
     // the close X at the right end (the cursor on it: a ring round it)
@@ -2572,19 +2637,30 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
             g_page_x = false;
 #if PLAT_TOUCH
             if (page_indent > 0) ImGui::Unindent(page_indent);
+#ifndef __ANDROID__
             if (page == BAR_RANDO && rando_tab_close_pressed()) back = true;
+#endif
             if (page == BAR_WARP && warp_tab_close_pressed()) back = true;
             if (page == BAR_EDITOR && save_editor_close_pressed()) back = true;
             if (g_page_x_pressed) g_page_x_pressed = false, back = true;
 #endif
             // B with nothing focused-deeper goes back to the bar (not the Esc / B that ends typing: typing is from the
             // frame before, so it's still true the frame a field lets go)
-            if (!any_popup && !typing && !ui_text_busy() && !controls_ui_took_back() && !rando_tab_took_back() &&
+            if (!any_popup && !typing && !ui_text_busy() && !controls_ui_took_back() &&
+#ifndef __ANDROID__
+                !rando_tab_took_back() &&
+#endif
                 !save_editor_took_back() && !warp_tab_took_back() &&
                 ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
                 (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
                 back = true;
-            if (back && g_page.load() == page) g_page = -1;
+            if (back && g_page.load() == page) {
+#ifdef __ANDROID__
+                if (page == BAR_EDITOR) page_open(BAR_CHEATS);
+                else
+#endif
+                    g_page = -1;
+            }
             ImGui::PopFont();
             g_font_big = keep_big;
             ImGui::End();
@@ -2597,6 +2673,15 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     plastic_widgets(false);
     ImGui::GetStyle() = ov_style;
     ImGui::Render();
+#ifdef __ANDROID__
+    // Plastic widgets also emit raw colors, outside ImGui's style alpha.
+    if (open && g_settings.menu_opacity < 1) {
+        ImDrawData *data = ImGui::GetDrawData();
+        for (int i = 0; i < data->CmdListsCount; ++i)
+            for (auto &v : data->CmdLists[i]->VtxBuffer)
+                v.col = (v.col & ~IM_COL32_A_MASK) | ((ImU32)((v.col >> IM_COL32_A_SHIFT) * g_settings.menu_opacity) << IM_COL32_A_SHIFT);
+    }
+#endif
     g_text_busy = open && ui_text_busy();
     g_text_typed = open && ui_text_typed_into();
     {   // (phones: the field's frame for SDL's keyboard, pixels -> points; this context has no ImGui platform backend)

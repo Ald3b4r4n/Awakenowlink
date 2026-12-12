@@ -66,6 +66,7 @@ Settings g_settings = {
     .notify_devices = true,
     .discord_presence = true,
     .fps_corner = FPS_TOP_LEFT,
+    .menu_opacity = 1.0f,
     .touch_opacity = 0.6f,
     .touch_edit_button = true,
     .touch_hide_xy_hud = true,  // (the on-screen X / Y show the items)
@@ -228,7 +229,9 @@ static bool value_optional(const char *key) {
 // One setting from a larecomp.ini line (or --set / LARECOMP_SET). false: not a key this version knows.
 static bool settings_apply(const char *key, const char *val) {
     if (!strcmp(key, "rando_seed")) {
+#ifndef __ANDROID__
         strlcpy(g_settings.rando_seed, val, sizeof g_settings.rando_seed);
+#endif
         return true;
     }
     if (!strcmp(key, "rando_last")) {
@@ -305,6 +308,10 @@ static bool settings_apply(const char *key, const char *val) {
     else if (!strcmp(key, "dpad_mode")) g_settings.dpad_mode = !strcmp(val, "items") ? DPAD_ITEMS : !strcmp(val, "move") ? DPAD_MOVE : DPAD_NOTHING;
     else if (!strcmp(key, "dpad_move")) g_settings.dpad_mode = atoi(val) ? DPAD_MOVE : DPAD_NOTHING;  // (older settings: a toggle)
     else if (!strcmp(key, "touch_controls")) g_settings.touch_mode = !strcmp(val, "always") ? 1 : !strcmp(val, "off") ? 2 : 0;
+    else if (!strcmp(key, "menu_opacity")) {
+        float v = (float)atof(val);
+        g_settings.menu_opacity = v >= 0.5f && v <= 1 ? v : 1;
+    }
     else if (!strcmp(key, "touch_opacity")) g_settings.touch_opacity = (float)atof(val);
     else if (!strcmp(key, "touch_stick_fixed")) g_settings.touch_stick_fixed = atoi(val) != 0;
     else if (!strcmp(key, "touch_edit_button")) g_settings.touch_edit_button = atoi(val) != 0;
@@ -640,6 +647,7 @@ static void write_settings(FILE *f) {
     fprintf(f, "inv_keys = %d\n", g_settings.inv_keys);
     fprintf(f, "dpad_mode = %s\n", g_settings.dpad_mode == DPAD_ITEMS ? "items" : g_settings.dpad_mode == DPAD_MOVE ? "move" : "nothing");
     fprintf(f, "touch_controls = %s\n", g_settings.touch_mode == 1 ? "always" : g_settings.touch_mode == 2 ? "off" : "auto");
+    fprintf(f, "menu_opacity = %.2f\n", g_settings.menu_opacity);
     fprintf(f, "touch_opacity = %.2f\n", g_settings.touch_opacity);
     fprintf(f, "touch_stick_fixed = %d\ntouch_hide_xy_hud = %d\ntouch_edit_button = %d\n", g_settings.touch_stick_fixed,
             g_settings.touch_hide_xy_hud, g_settings.touch_edit_button);

@@ -507,11 +507,18 @@ extern "C" void achievements_menu_draw(void) {
     static int drawn_frame = -10;
     bool opened = ImGui::GetFrameCount() - drawn_frame > 1;  // (the page just came up: the cursor onto the tabs)
     drawn_frame = ImGui::GetFrameCount();
+#ifdef __ANDROID__
+    constexpr int seed_tab = 1 + (int)achievements::Section::Randomizer;
+    if (filter == seed_tab) filter = 0;
+#endif
     int previous_filter = filter;
     bool busy = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
     if (!busy) {
         int step = ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) || ImGui::IsKeyPressed(ImGuiKey_E, false) ? 1
                  : ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) || ImGui::IsKeyPressed(ImGuiKey_Q, false) ? -1 : 0;
+#ifdef __ANDROID__
+        if (filter + step == seed_tab) step *= 2;
+#endif
         if (step && filter + step >= 0 && filter + step < N_FILTERS) filter += step, menu_sfx_play(MENU_SFX_TAB);
     }
 
@@ -519,6 +526,9 @@ extern "C" void achievements_menu_draw(void) {
     float gap = 8 * scale, pad = 20 * scale, th = fs + 20 * scale;
     ImDrawList *dl = ImGui::GetWindowDrawList();
     for (int k = 0; k < N_FILTERS; k++) {
+#ifdef __ANDROID__
+        if (k == seed_tab) continue;
+#endif
         if (k) ImGui::SameLine(0, gap);
         float tw = ImGui::CalcTextSize(L(names[k])).x + 2 * pad;
         ImVec2 p = ImGui::GetCursorScreenPos();
@@ -592,6 +602,12 @@ extern "C" void achievements_menu_draw(void) {
         std::vector<size_t> shown;
         if (filter == 0) shown = tracker.recent();
         else for (size_t i = 0; i < rules.size(); ++i) if ((int)rules[i].section == filter - 1) shown.push_back(i);
+#ifdef __ANDROID__
+        size_t keep = 0;
+        for (size_t i : shown)
+            if (rules[i].section != achievements::Section::Randomizer) shown[keep++] = i;
+        shown.resize(keep);
+#endif
         if (shown.empty()) ImGui::TextColored(plastic_col(pt.text_dim), "%s", L("Nothing earned yet."));
         for (size_t i : shown) {
             bool unlocked = tracker.unlocked(i);

@@ -141,6 +141,7 @@ typedef struct {
     bool touch_dpad;  // the on-screen stick drawn and read as an 8-way D-pad (mobile/touch_controls.mm)
     bool touch_edit_button;  // the on-screen button (top, beside the menu's) that opens the layout editor
     bool touch_hide_xy_hud;  // the game's own X / Y item HUD hidden while the on-screen controls are shown
+    float menu_opacity;
     float touch_opacity; // 0.15 .. 1
     float touch_size;    // 0.6 .. 1.6 (1 = the default layout)
     // the layout editor (touch_controls.mm): per control, moved (its place: share of the screen), size (x), hidden;
