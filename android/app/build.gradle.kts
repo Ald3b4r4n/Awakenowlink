@@ -10,6 +10,7 @@ val gen = layout.buildDirectory.dir("generated/lasrecomp")
 val artwork = System.getenv("AWAKENOWLINK_ART_DIR")?.let(::file)
 val customWallpaper = artwork?.resolve("wallpaper.png")?.takeIf { it.isFile }
 val customIcon = artwork?.resolve("icon.png")?.takeIf { it.isFile }
+val wordmark = repo.resolve("android/artwork/wordmark.png")
 val wallpaper = customWallpaper ?: repo.resolve("android/artwork/wallpaper.png")
 val appIcon = customIcon ?: repo.resolve("android/artwork/icon.png")
 val coastalIconBackground = repo.resolve("android/artwork/icon-background.png").takeIf { customIcon == null }
@@ -26,8 +27,8 @@ android {
         minSdk = 30
         targetSdk = 36
         // (release.yml and nightly.yml set the build's version and a code that grows)
-        versionCode = System.getenv("LARECOMP_VERSION_CODE")?.toInt() ?: 2008
-        versionName = System.getenv("LARECOMP_VERSION_NAME") ?: "0.2.8"
+        versionCode = System.getenv("LARECOMP_VERSION_CODE")?.toInt() ?: 2009
+        versionName = System.getenv("LARECOMP_VERSION_NAME") ?: "0.2.9"
         buildConfigField("boolean", "PERSONAL_WALLPAPER", (customWallpaper != null).toString())
         ndk {
             abiFilters += "arm64-v8a"
@@ -116,7 +117,7 @@ val prepareLasRecomp by tasks.registering {
     // the licence texts of everything above and in gen.zip (tools/notices.py), at the root of the .apk as in every
     // release package (#868)
     val notices = repo.resolve("THIRD-PARTY-NOTICES.txt")
-    inputs.files(res.values, libs, notices, wallpaper, appIcon)
+    inputs.files(res.values, libs, notices, wallpaper, wordmark, appIcon)
     coastalIconBackground?.let { inputs.file(it) }
     inputs.property("personalIcon", customIcon != null)
     outputs.dir(gen)
@@ -125,6 +126,7 @@ val prepareLasRecomp by tasks.registering {
         notices.copyTo(out.resolve("root/THIRD-PARTY-NOTICES.txt"), overwrite = true)
         for (lib in libs) lib.copyTo(out.resolve("jniLibs/arm64-v8a/${lib.name}"), overwrite = true)
         for ((name, f) in res) f.copyTo(out.resolve("assets/res/$name"), overwrite = true)
+        wordmark.copyTo(out.resolve("assets/res/launcher-wordmark.png"), overwrite = true)
         wallpaper.copyTo(out.resolve("assets/res/launcher-wallpaper.png"), overwrite = true)
         appIcon.copyTo(out.resolve("assets/res/icon.png"), overwrite = true)
         appIcon.copyTo(out.resolve("res/drawable-nodpi/awakenowlink_icon.png"), overwrite = true)

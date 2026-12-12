@@ -1,8 +1,8 @@
 param(
     [ValidatePattern('^[0-9A-Za-z][0-9A-Za-z.-]*$')]
-    [string] $Version = '0.2.8',
+    [string] $Version = '0.2.9',
     [ValidateRange(1, 2100000000)]
-    [int] $VersionCode = 2008,
+    [int] $VersionCode = 2009,
     [switch] $Offline
 )
 
