@@ -1,10 +1,14 @@
 # Awakenowlink
 
+**Português** · [English](docs/readme/README.en.md) · [Español](docs/readme/README.es.md) · [简体中文](docs/readme/README.zh-Hans.md) · [日本語](docs/readme/README.ja.md) · [Deutsch](docs/readme/README.de.md) · [한국어](docs/readme/README.ko.md)
+
 Port não oficial de *The Legend of Zelda: Link’s Awakening* (Nintendo Switch) para Android ARM64. O jogo é recompilado no próprio aparelho e roda nativamente. O APK inclui o launcher e o runtime. Para jogar, use os arquivos extraídos da sua própria cópia do jogo.
 
 O Awakenowlink é baseado no [LAS Recomp](https://github.com/peiikai/LASRecomp), de Peiikai, hoje chamado ReAwakening. <!-- old-name-ok --> Ele amplia o projeto original, principalmente nas [trapaças](#o-que-muda-em-relação-ao-projeto-original).
 
 [**Baixar o APK mais recente**](https://github.com/Ald3b4r4n/Awakenowlink/releases/latest)
+
+![Link em uma masmorra, com os controles de toque na tela](docs/screenshots/gameplay.webp)
 
 ## O que muda em relação ao projeto original
 
@@ -20,6 +24,14 @@ A recompilação, o runtime e a base da versão Android vêm do projeto original
 - **Vídeo.** Opção FSR 1 EASU, que amplia a imagem sem a etapa extra de nitidez, e exibição da temperatura da bateria e do estado térmico ao lado do FPS.
 - **Interface.** Launcher com arte e animações próprias, menu do jogo redesenhado para Android e opacidade ajustável dos menus.
 - **Preparação dos arquivos.** Recuperação do `build_info.txt` ausente na RomFS da versão 1.0.0.
+
+## Capturas de tela
+
+| Menu durante o jogo | Carregar um save |
+|---|---|
+| ![Barra de menu sobre o jogo](docs/screenshots/menu.webp) | ![Tela de carregamento do save](docs/screenshots/load-file.png) |
+| **Trapaças: movimento** | **Trapaças: inventário** |
+| ![Pulo duplo, Moon Jump e companheiro](docs/screenshots/cheats-movement.png) | ![Busca e adição de itens](docs/screenshots/cheats-inventory.png) |
 
 ## Instalação no Android
 
