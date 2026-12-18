@@ -1,8 +1,25 @@
 # Awakenowlink
 
-Launcher Android ARM64 para executar nativamente *The Legend of Zelda: Link’s Awakening* de Nintendo Switch. O APK inclui o launcher e o runtime. Para jogar, use os arquivos extraídos da sua própria cópia do jogo.
+Port não oficial de *The Legend of Zelda: Link’s Awakening* (Nintendo Switch) para Android ARM64. O jogo é recompilado no próprio aparelho e roda nativamente. O APK inclui o launcher e o runtime. Para jogar, use os arquivos extraídos da sua própria cópia do jogo.
+
+O Awakenowlink é baseado no [LAS Recomp](https://github.com/peiikai/LASRecomp), de Peiikai, hoje chamado ReAwakening. <!-- old-name-ok --> Ele amplia o projeto original, principalmente nas [trapaças](#o-que-muda-em-relação-ao-projeto-original).
 
 [**Baixar o APK mais recente**](https://github.com/Ald3b4r4n/Awakenowlink/releases/latest)
+
+## O que muda em relação ao projeto original
+
+A recompilação, o runtime e a base da versão Android vêm do projeto original. O Awakenowlink acrescenta:
+
+- **Trapaças**
+  - Vida infinita que bloqueia o dano; no original, os corações são recarregados depois do golpe.
+  - Pulo duplo e *Moon Jump*, com botão na tela ou **ZL** no controle.
+  - Carregamento instantâneo da espada na versão 1.0.0 do jogo.
+  - Busca de itens por nome ou ID, com entrega direta no inventário.
+  - Ajuste da quantidade de rupees e recarga de munição com um toque.
+  - Painel dividido em Jogador, Combate, Movimento e Inventário, com acesso ao editor de save.
+- **Vídeo.** Opção FSR 1 EASU, que amplia a imagem sem a etapa extra de nitidez, e exibição da temperatura da bateria e do estado térmico ao lado do FPS.
+- **Interface.** Launcher com arte e animações próprias, menu do jogo redesenhado para Android e opacidade ajustável dos menus.
+- **Preparação dos arquivos.** Recuperação do `build_info.txt` ausente na RomFS da versão 1.0.0.
 
 ## Instalação no Android
 
@@ -62,5 +79,7 @@ O envio de uma tag no formato `vMAJOR.MINOR.PATCH` aciona a compilação, a veri
 ## Créditos e licença
 
 Desenvolvimento do Awakenowlink por [Antonio Rafael (Ald3b4r4n)](https://github.com/Ald3b4r4n).
+
+Baseado no [LAS Recomp](https://github.com/peiikai/LASRecomp), de Peiikai, distribuído sob a licença MIT. <!-- old-name-ok -->
 
 Veja os [créditos completos](CREDITS.md), a [licença](LICENSE) e os [avisos de terceiros](THIRD-PARTY-NOTICES.txt).
